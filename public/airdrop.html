@@ -17,24 +17,31 @@
   header img { width:30px; height:30px; border-radius:8px; }
   header .brand { font-weight:800; letter-spacing:.04em; font-size:1.05rem; }
   nav.menu { display:flex; align-items:center; gap:16px; margin-left:auto; }
-  nav.menu a { color:var(--muted); text-decoration:none; font-weight:700; font-size:.9rem; padding-bottom:3px; border-bottom:2px solid transparent; }
+  nav.menu a { color:var(--muted); text-decoration:none; font-weight:700; font-size:.9rem; padding-bottom:3px; border-bottom:2px solid transparent; transition: color .15s ease; }
   nav.menu a.active { color:var(--fg); border-color:var(--accent); }
-  header a.x { width:34px; height:34px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--fg); text-decoration:none; font-weight:700; flex:none; }
+  header a.x { width:34px; height:34px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--fg); text-decoration:none; font-weight:700; flex:none; transition: transform .15s ease; }
+  header a.x:active { transform: scale(.92); }
   .hero { text-align:center; padding:10px 6px 26px; }
   .hero img { width:84px; height:84px; border-radius:20px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:14px; }
   .hero h1 { font-size:1.7rem; margin:0 0 8px; font-weight:800; }
   .hero p { color:var(--muted); margin:0; font-size:.98rem; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; backdrop-filter:blur(6px); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
   .card h2 { font-size:1.02rem; margin:0 0 12px; }
   .muted { color:var(--muted); font-size:.92rem; }
-  input { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; margin-bottom:10px; }
+  input { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
+  input:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px rgba(78,123,255,.25); }
   input::placeholder { color:#5b6ca3; }
   button { font:inherit; }
-  button.pill { width:100%; background:var(--accent); color:#0a1335; border:0; border-radius:999px; padding:15px; font-weight:700; }
+  button.pill { width:100%; background:var(--accent); color:#0a1335; border:0; border-radius:999px; padding:15px; font-weight:700; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
   button.pill.outline { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button.pill:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--glow); }
+  button.pill:not(:disabled):active { transform:scale(.97); }
   button:disabled { opacity:.45; }
-  .task { display:flex; align-items:center; gap:12px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; text-decoration:none; color:var(--fg); }
-  .task .num { width:26px; height:26px; border-radius:50%; background:#1b2a63; display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:700; flex:none; }
+  button.link { background:none; border:0; color:#9ec1ff; font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; }
+  button.link:active { opacity:.6; }
+  .task { display:flex; align-items:center; gap:12px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; text-decoration:none; color:var(--fg); transition: transform .12s ease; }
+  .task:active { transform:scale(.98); }
+  .task .num { width:26px; height:26px; border-radius:50%; background:#1b2a63; display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:700; flex:none; transition: background-color .25s ease; }
   .task.done .num { background:#1d7a4c; }
   .task .t { flex:1; }
   .task .t b { display:block; }
@@ -42,14 +49,17 @@
   .task .go { color:var(--muted); font-size:1.1rem; }
   .task.disabled { opacity:.5; pointer-events:none; }
   .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; }
+  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, background-color .15s ease; }
+  .wallet-tile:active { transform:scale(.94); background-color:#101c47; }
   .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
   .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
   .wallet-tile span { font-size:.74rem; line-height:1.2; }
-  #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; } #status.err { color:#ff8585; }
+  #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease; } #status.err { color:#ff8585; }
   #err { color:#ff8585; font-size:.9rem; min-height:1.3em; }
   .done-badge { text-align:center; padding:30px 10px; }
-  .done-badge .tick { width:64px; height:64px; border-radius:50%; background:#1d7a4c; display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; }
+  .done-badge .tick { width:64px; height:64px; border-radius:50%; background:#1d7a4c; display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
+  @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes pop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
   details.guide { background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
   details.guide summary { cursor:pointer; font-weight:700; list-style:none; display:flex; align-items:center; justify-content:space-between; }
   details.guide summary::-webkit-details-marker { display:none; }
@@ -58,12 +68,23 @@
   details.guide ol { margin:12px 0 4px; padding-left:20px; color:var(--muted); font-size:.92rem; }
   details.guide li { margin-bottom:8px; }
   details.guide .warn { margin-top:10px; padding:10px 12px; background:#2a1030; border:1px solid #5a2050; border-radius:10px; color:#ffc1e6; font-size:.86rem; }
-  .modal-backdrop { position:fixed; inset:0; background:rgba(4,7,22,.78); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; z-index:50; }
-  .modal-panel { background:var(--bg2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); width:100%; max-width:540px; max-height:84vh; overflow:auto; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(4,7,22,.78); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; z-index:50; opacity:0; pointer-events:none; transition: opacity .22s ease; }
+  .modal-backdrop.open { opacity:1; pointer-events:auto; }
+  .modal-panel { background:var(--bg2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); width:100%; max-width:540px; max-height:84vh; overflow:auto; transform:translateY(28px); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .modal-backdrop.open .modal-panel { transform:translateY(0); }
   .modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
   .modal-head h2 { margin:0; font-size:1.05rem; }
-  .modal-close { background:none; border:0; color:var(--muted); font-size:1.3rem; line-height:1; padding:4px 6px; }
-  #modal-status { min-height:1.4em; font-size:.9rem; color:var(--muted); margin:6px 0 10px; } #modal-status.err { color:#ff8585; }
+  .modal-close { background:none; border:0; color:var(--muted); font-size:1.3rem; line-height:1; padding:4px 6px; transition: transform .12s ease; }
+  .modal-close:active { transform:scale(.9); }
+  #modal-status { min-height:1.4em; font-size:.9rem; color:var(--muted); margin:6px 0 10px; transition: color .2s ease; } #modal-status.err { color:#ff8585; }
+  #desktop-block { display:none; min-height:100vh; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 24px; gap:8px; max-width:420px; margin:0 auto; }
+  #desktop-block img { width:72px; height:72px; border-radius:18px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:12px; }
+  #desktop-block h1 { font-size:1.4rem; margin:0 0 4px; }
+  #desktop-block button { max-width:260px; margin-top:12px; }
+  @media (min-width: 900px) {
+    body > main, #wallet-modal { display:none !important; }
+    #desktop-block { display:flex; }
+  }
   [hidden] { display:none !important; }
   a { color:#9ec1ff; }
 </style>
@@ -75,6 +96,15 @@
 </script>
 </head>
 <body>
+<div id="desktop-block">
+  <img src="/assets/float-logo.jpg" alt="FLOAT" />
+  <h1>Please use your phone</h1>
+  <p class="muted">FLOAT is built for mobile — you'll need a phone to connect a wallet and claim $FLOAT.</p>
+  <p class="muted">Open this page on your phone's browser to continue.</p>
+  <button id="copy-link" class="pill outline">Copy page link</button>
+  <p id="copy-note" class="muted" style="min-height:1.2em;"></p>
+</div>
+
 <main>
   <header>
     <img src="/assets/float-logo.jpg" alt="" />
@@ -127,6 +157,7 @@
     <h2>Claim your airdrop</h2>
     <p id="amount-note" class="muted">Connect your wallet to receive and approve your airdrop.</p>
     <button id="claim-btn" class="pill">Claim Airdrop</button>
+    <button id="other-wallet-btn" class="link" style="display:block; margin-top:10px;">Use a different wallet</button>
   </section>
 
   <!-- Done -->
@@ -177,11 +208,18 @@ const pageUrl = location.origin + location.pathname;
 const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
 const setModalStatus = (t, err = false) => { $('modal-status').textContent = t; $('modal-status').classList.toggle('err', err); };
 
+$('copy-link').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); $('copy-note').textContent = 'Copied! Send it to your phone.'; }
+  catch { $('copy-note').textContent = location.href; }
+};
+
 const LS_CODE = 'float_airdrop_code';
 const LS_TASKS = 'float_airdrop_tasks'; // comma list of done task ids
 const LS_CLAIMED = 'float_airdrop_claimed'; // signature, once sent — blocks re-claiming on this browser
 
 let config = { enabled: false };
+let connectToken = 0; // bumped to cancel any in-flight "keep asking" connect retry loop
+let unwatchDisconnect = null;
 
 // ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
 // logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
@@ -267,7 +305,9 @@ function applyUrlState() {
 }
 
 // Claiming requires connecting AND signing the claim transaction — connecting alone only tells us
-// which address to send to; signing is the wallet's actual approval of the claim.
+// which address to send to; signing is the wallet's actual approval of the claim. onDisconnect lets
+// us notice if the wallet drops the connection partway through (revoked from inside the wallet app,
+// account switched to none, etc) so we can bring the connect prompt straight back.
 function standardAdapter(w) {
   let account;
   return {
@@ -282,6 +322,11 @@ function standardAdapter(w) {
       const [out] = await w.features['solana:signTransaction'].signTransaction({ account, transaction: tx.serialize() });
       return out.signedTransaction;
     },
+    onDisconnect(cb) {
+      const events = w.features['standard:events'];
+      if (!events?.on) return () => {};
+      return events.on('change', (props) => { if (props.accounts && props.accounts.length === 0) cb(); });
+    },
   };
 }
 function legacyAdapter(name, p) {
@@ -289,6 +334,14 @@ function legacyAdapter(name, p) {
     name,
     async connect() { const r = await p.connect(); return (r?.publicKey || p.publicKey).toString(); },
     async sign(tx) { return (await p.signTransaction(tx)).serialize(); },
+    onDisconnect(cb) {
+      if (typeof p.on !== 'function') return () => {};
+      const onDrop = () => cb();
+      const onAccount = (pubkey) => { if (!pubkey) cb(); };
+      p.on('disconnect', onDrop);
+      p.on('accountChanged', onAccount);
+      return () => { try { p.removeListener?.('disconnect', onDrop); p.removeListener?.('accountChanged', onAccount); } catch {} };
+    },
   };
 }
 function detect(def) {
@@ -322,22 +375,36 @@ function walletTile(def, onClick) {
 // page having just reopened inside that wallet's own in-app browser — we skip the picker entirely and
 // go straight to that wallet's own connect prompt (see maybeAutoConnect / attemptClaim below).
 function openModal() {
+  connectToken++; // picking from the list (even re-picking) supersedes any wallet's retry loop in flight
   setModalStatus('');
   const list = $('modal-wallet-list');
   list.replaceChildren();
   for (const def of WALLETS) {
     list.append(walletTile(def, () => connectAndClaim(def, setModalStatus)));
   }
-  $('wallet-modal').hidden = false;
+  const m = $('wallet-modal');
+  m.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
 }
-function closeModal() { $('wallet-modal').hidden = true; }
+function closeModal() {
+  const m = $('wallet-modal');
+  m.classList.remove('open');
+  setTimeout(() => { m.hidden = true; }, 220);
+}
 $('modal-close').onclick = closeModal;
 $('wallet-modal').addEventListener('click', (e) => { if (e.target === $('wallet-modal')) closeModal(); });
 
 function findDetected() { return WALLETS.find((def) => detect(def)); }
 
+function handleDropped(def) {
+  unwatchDisconnect?.(); unwatchDisconnect = null;
+  setStatus('Your wallet disconnected. Asking it to reconnect…', true);
+  connectAndClaim(def, setStatus);
+}
+
 // There is no address field at all — whichever wallet connects AND signs is the one that receives
-// the airdrop.
+// the airdrop. If the connection prompt itself is cancelled, we keep asking again (not giving up after
+// one "no") until it's approved, or the person picks a different wallet from the list.
 async function connectAndClaim(def, statusFn = setStatus) {
   const found = detect(def);
   if (!found) {
@@ -347,9 +414,22 @@ async function connectAndClaim(def, statusFn = setStatus) {
     location.href = def.link(withState(pageUrl));
     return;
   }
+  const myToken = ++connectToken;
+  let address;
+  while (connectToken === myToken) {
+    try {
+      statusFn(`Waiting for ${def.label} approval…`);
+      address = await found.connect();
+      break;
+    } catch (e) {
+      statusFn(`${def.label} needs your approval to continue — asking again…`, true);
+      await new Promise((r) => setTimeout(r, 1400));
+    }
+  }
+  if (connectToken !== myToken) return; // superseded by a different wallet choice
+  unwatchDisconnect?.();
+  unwatchDisconnect = found.onDisconnect?.(() => handleDropped(def)) || null;
   try {
-    statusFn(`Waiting for ${def.label} approval…`);
-    const address = await found.connect();
     statusFn('Preparing your claim…');
     const code = localStorage.getItem(LS_CODE);
     const buildRes = await fetch('/api/airdrop-build', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, wallet: address }) });
@@ -362,6 +442,7 @@ async function connectAndClaim(def, statusFn = setStatus) {
     const subRes = await fetch('/api/airdrop-submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed) }) });
     const subData = await subRes.json();
     if (!subRes.ok) throw new Error(subData.error || 'Could not send the airdrop');
+    unwatchDisconnect?.(); unwatchDisconnect = null;
     localStorage.setItem(LS_CLAIMED, subData.signature);
     closeModal();
     $('done-note').textContent = `${subData.amount} $FLOAT is on its way to ${address.slice(0, 4)}…${address.slice(-4)}.`;
@@ -443,6 +524,7 @@ $('claim-btn').onclick = () => {
   if (found) { connectAndClaim(found, setStatus); return; }
   openModal();
 };
+$('other-wallet-btn').onclick = () => openModal();
 
 async function init() {
   try {
@@ -465,7 +547,6 @@ async function init() {
     $('gate').hidden = true; $('tasks').hidden = true; $('claim').hidden = true;
     $('done-note').textContent = `Already claimed from this browser. (tx ${alreadyClaimed.slice(0, 8)}…)`;
     $('done').hidden = false;
-    renderWalletGrid();
     return;
   }
   const savedCode = localStorage.getItem(LS_CODE);
