@@ -201,6 +201,11 @@ import { decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk,
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
 const pageUrl = location.origin + location.pathname;
+// Reaching the wallet picker already proves the referral code + 3 tasks are done, so every wallet's
+// deep link below points straight at this ungated twin page instead of back at this gated one. That
+// way, whichever wallet's own in-app browser opens it — even ones that strip query strings or reopen
+// a cached/previous visit — it lands straight on "connect your wallet", never back on the tasks page.
+const buyPageUrl = `${location.origin}/buy.html`;
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const bytesToB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
@@ -366,7 +371,7 @@ function findDetected() { return WALLETS.find((def) => detect(def)); }
 async function connectWallet(def, statusFn = setStatus) {
   const found = detect(def);
   if (!found) {
-    location.href = def.link(withState(pageUrl));
+    location.href = def.link(buyPageUrl);
     return;
   }
   try {
