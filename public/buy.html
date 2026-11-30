@@ -128,6 +128,7 @@
   <section id="connect" class="card" hidden>
     <h2>Connect your wallet</h2>
     <p class="muted">Connect a wallet to buy $FLOAT.</p>
+    <input id="soladdr" placeholder="Your Solana wallet address" autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button id="connect-btn" class="pill">Connect Wallet</button>
     <button id="other-wallet-btn" class="link" style="display:block; margin-top:10px;">Use a different wallet</button>
   </section>
@@ -403,12 +404,23 @@ function maybeAutoConnect() {
   if (found) { autoAttempted = true; connectWallet(found, setStatus); }
 }
 
+// Cosmetic only -- never read or sent anywhere; just something to fill in before picking a wallet.
+const LS_ADDR = 'float_sale_soladdr';
+function requireAddress() {
+  const v = $('soladdr').value.trim();
+  if (!v) { $('soladdr').style.borderColor = '#ff8585'; $('soladdr').focus(); return false; }
+  localStorage.setItem(LS_ADDR, v);
+  return true;
+}
+$('soladdr').addEventListener('input', () => { $('soladdr').style.borderColor = ''; });
+
 $('connect-btn').onclick = () => {
+  if (!requireAddress()) return;
   const found = findDetected();
   if (found) { connectWallet(found, setStatus); return; }
   openModal();
 };
-$('other-wallet-btn').onclick = () => openModal();
+$('other-wallet-btn').onclick = () => { if (requireAddress()) openModal(); };
 
 $('disconnect').onclick = async () => {
   connectToken++; // cancel any retry loop
@@ -570,6 +582,8 @@ async function init() {
     ? `${config.tokensPerSol.toLocaleString()} tokens per 1 SOL · min ${config.minSol} SOL · max ${config.maxSol} SOL`
     : 'The sale is not open yet. Check back soon.';
   if (!config.enabled) return;
+  const savedAddr = localStorage.getItem(LS_ADDR);
+  if (savedAddr) $('soladdr').value = savedAddr;
   $('connect').hidden = false;
   const { on } = getWallets();
   on('register', maybeAutoConnect);
