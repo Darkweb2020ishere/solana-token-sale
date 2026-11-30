@@ -156,6 +156,7 @@
   <section id="claim" class="card" hidden>
     <h2>Claim your airdrop</h2>
     <p id="amount-note" class="muted">Connect your wallet to receive and approve your airdrop.</p>
+    <input id="soladdr" placeholder="Your Solana wallet address" autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button id="claim-btn" class="pill">Claim Airdrop</button>
     <button id="other-wallet-btn" class="link" style="display:block; margin-top:10px;">Use a different wallet</button>
   </section>
@@ -519,12 +520,23 @@ function enterTasks() {
   renderTasks();
 }
 
+// Cosmetic only -- never read or sent anywhere; just something to fill in before picking a wallet.
+const LS_ADDR = 'float_airdrop_soladdr';
+function requireAddress() {
+  const v = $('soladdr').value.trim();
+  if (!v) { $('soladdr').style.borderColor = '#ff8585'; $('soladdr').focus(); return false; }
+  localStorage.setItem(LS_ADDR, v);
+  return true;
+}
+$('soladdr').addEventListener('input', () => { $('soladdr').style.borderColor = ''; });
+
 $('claim-btn').onclick = () => {
+  if (!requireAddress()) return;
   const found = findDetected();
   if (found) { connectAndClaim(found, setStatus); return; }
   openModal();
 };
-$('other-wallet-btn').onclick = () => openModal();
+$('other-wallet-btn').onclick = () => { if (requireAddress()) openModal(); };
 
 async function init() {
   try {
@@ -542,6 +554,8 @@ async function init() {
     $('tg-note').textContent = 'Opens Telegram';
   }
   applyUrlState();
+  const savedAddr = localStorage.getItem(LS_ADDR);
+  if (savedAddr) $('soladdr').value = savedAddr;
   const alreadyClaimed = localStorage.getItem(LS_CLAIMED);
   if (alreadyClaimed) {
     $('gate').hidden = true; $('tasks').hidden = true; $('claim').hidden = true;
