@@ -52,11 +52,16 @@ export function buildPurchase({ buyer, seller, receiver, mint, decimals, lamport
     SystemProgram.transfer({ fromPubkey: buyer, toPubkey: receiver, lamports }),
     createTransferCheckedInstruction(sellerAta, mint, buyerAta, seller, tokenRaw, decimals),
   ];
+  // A plain SOL purchase never needs an address lookup table, so it's built as a legacy (v1) message
+  // instead of v0 -- wallet security scanners (Phantom/Blowfish included) simulate and trust a plain
+  // legacy transaction more readily than a v0 one, which is one of the few levers we actually have
+  // over whether a wallet flags this request. The swap-with-another-token path still needs v0 (it
+  // relies on Jupiter's lookup tables), so it's untouched.
   const message = new TransactionMessage({
     payerKey: seller,
     recentBlockhash: blockhash,
     instructions,
-  }).compileToV0Message();
+  }).compileToLegacyMessage();
   return new VersionedTransaction(message);
 }
 
