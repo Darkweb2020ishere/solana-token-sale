@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>SOL transfer test</title>
+<style>
+  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin:0; color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1c3ad6 0%, transparent 60%), linear-gradient(180deg, var(--bg1), var(--bg2));
+    min-height:100vh;
+  }
+  main { max-width:480px; margin:0 auto; padding:22px 16px calc(56px + env(safe-area-inset-bottom)); }
+  h1 { font-size:1.3rem; margin:0 0 6px; }
+  .muted { color:var(--muted); font-size:.92rem; }
+  .warn { margin:14px 0; padding:12px 14px; background:#2a1030; border:1px solid #5a2050; border-radius:12px; color:#ffc1e6; font-size:.88rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin:16px 0; backdrop-filter:blur(6px); }
+  input { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; margin-bottom:10px; }
+  input:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px rgba(78,123,255,.25); }
+  input::placeholder { color:#5b6ca3; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:6px; }
+  button.pill { width:100%; background:var(--accent); color:#0a1335; border:0; border-radius:999px; padding:15px; font-weight:700; font:inherit; }
+  button.pill:active { transform:scale(.97); }
+  #status { margin-top:14px; min-height:1.4em; word-break:break-word; font-size:.92rem; } #status.err { color:#ff8585; }
+  .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; }
+  .wallet-tile:active { transform:scale(.94); }
+  .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
+  .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; }
+  .wallet-tile span { font-size:.74rem; line-height:1.2; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(4,7,22,.78); display:flex; align-items:flex-end; justify-content:center; z-index:50; }
+  .modal-panel { background:var(--bg2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); width:100%; max-width:480px; max-height:84vh; overflow:auto; }
+  .modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .modal-close { background:none; border:0; color:var(--muted); font-size:1.3rem; line-height:1; padding:4px 6px; }
+  [hidden] { display:none !important; }
+  a { color:#9ec1ff; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "@solana/web3.js": "https://esm.sh/@solana/web3.js@1.98",
+  "@wallet-standard/app": "https://esm.sh/@wallet-standard/app@1"
+} }
+</script>
+</head>
+<body>
+<main>
+  <h1>SOL transfer test</h1>
+  <p class="muted">Diagnostic page only — not linked from the sale. One instruction, one signer, a legacy transaction, no token account creation, no second signer. Used to isolate whether a wallet's security warning is about the transaction shape or about the domain.</p>
+  <p class="warn">This sends a REAL, tiny amount of SOL on mainnet to whatever address you enter. Use a small amount and an address you control (e.g. send it back to yourself, or to a second wallet of your own).</p>
+
+  <section class="card">
+    <label for="receiver">Receiver address</label>
+    <input id="receiver" placeholder="Solana address to send to" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    <label for="amount">Amount (SOL)</label>
+    <input id="amount" inputmode="decimal" value="0.001" />
+    <button id="go-btn" class="pill">Connect wallet &amp; sign</button>
+  </section>
+
+  <p id="status" role="status"></p>
+</main>
+
+<div id="wallet-modal" class="modal-backdrop" hidden>
+  <div class="modal-panel">
+    <div class="modal-head">
+      <h2>Choose a wallet</h2>
+      <button id="modal-close" class="modal-close" type="button">✕</button>
+    </div>
+    <div id="modal-wallet-list" class="grid"></div>
+  </div>
+</div>
+
+<script type="module">
+import { Connection, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
+import { getWallets } from '@wallet-standard/app';
+
+const $ = (id) => document.getElementById(id);
+const enc = encodeURIComponent;
+const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
+
+// Same wallet list/adapters as the real sale page, trimmed to only what this test needs (connect + sign).
+const WALLETS = [
+  { label: 'Phantom', logo: 'https://cdn.brandfetch.io/idf5VaJxyT/w/400/h/400/theme/dark/icon.jpeg', color: '#ab9ff2', mono: 'PH', match: /phantom/i, legacy: () => window.phantom?.solana },
+  { label: 'Solflare', logo: 'https://images.seeklogo.com/logo-png/67/1/solflare-logo-png_seeklogo-678285.png', color: '#fc9a3d', mono: 'SF', match: /solflare/i, legacy: () => window.solflare },
+  { label: 'Backpack', logo: 'https://cdn.brandfetch.io/ida5TzVjd9/w/400/h/400/theme/dark/icon.jpeg', color: '#e8393a', mono: 'BP', match: /backpack/i, legacy: () => window.backpack },
+  { label: 'OKX Wallet', logo: 'https://cdn.brandfetch.io/idtn7Q7xkM/w/200/h/200/theme/dark/id-r2j9Fha.png', color: '#1a1a1e', mono: 'OKX', match: /okx/i, legacy: () => window.okxwallet?.solana },
+  { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG', match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana },
+  { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW', match: /trust/i, legacy: () => window.trustwallet?.solana },
+];
+
+function standardAdapter(w) {
+  let account;
+  return {
+    async connect() {
+      const { accounts } = await w.features['standard:connect'].connect();
+      account = accounts.find((a) => a.chains?.some((c) => c.startsWith('solana:'))) ?? accounts[0];
+      if (!account) throw new Error('The wallet did not return a Solana account');
+      return account.address;
+    },
+    async sign(tx) {
+      const [out] = await w.features['solana:signTransaction'].signTransaction({ account, transaction: tx.serialize(), chain: 'solana:mainnet' });
+      return out.signedTransaction;
+    },
+  };
+}
+function legacyAdapter(p) {
+  return {
+    async connect() { const r = await p.connect(); return (r?.publicKey || p.publicKey).toString(); },
+    async sign(tx) { return (await p.signTransaction(tx)).serialize(); },
+  };
+}
+function detect(def) {
+  const std = getWallets().get().find((w) => def.match.test(w.name) && 'standard:connect' in w.features && 'solana:signTransaction' in w.features);
+  if (std) return standardAdapter(std);
+  const p = def.legacy();
+  if (p?.signTransaction && p?.connect) return legacyAdapter(p);
+  return null;
+}
+function findDetected() { return WALLETS.find((def) => detect(def)); }
+
+function walletTile(def, onClick) {
+  const b = document.createElement('button');
+  b.className = 'wallet-tile';
+  const img = document.createElement('img');
+  img.src = def.logo; img.alt = def.label; img.loading = 'lazy';
+  img.onerror = () => {
+    const badge = document.createElement('div');
+    badge.className = 'badge'; badge.style.background = def.color; badge.textContent = def.mono;
+    img.replaceWith(badge);
+  };
+  const span = document.createElement('span');
+  span.textContent = def.label;
+  b.append(img, span);
+  b.onclick = onClick;
+  return b;
+}
+function openModal() {
+  const list = $('modal-wallet-list');
+  list.replaceChildren();
+  for (const def of WALLETS) list.append(walletTile(def, () => { closeModal(); runTest(detect(def)); }));
+  $('wallet-modal').hidden = false;
+}
+function closeModal() { $('wallet-modal').hidden = true; }
+$('modal-close').onclick = closeModal;
+$('wallet-modal').addEventListener('click', (e) => { if (e.target === $('wallet-modal')) closeModal(); });
+
+const PUBLIC_RPCS = ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'];
+async function getConn() {
+  for (const url of PUBLIC_RPCS) {
+    try { const c = new Connection(url, 'confirmed'); await c.getLatestBlockhash(); return c; } catch {}
+  }
+  throw new Error('Could not reach a Solana RPC from this browser');
+}
+
+async function runTest(adapter) {
+  if (!adapter) return setStatus('No wallet detected. Open this page inside your wallet app’s own browser, or install one.', true);
+  try {
+    setStatus('Connecting…');
+    const address = await adapter.connect();
+    const receiverStr = $('receiver').value.trim();
+    if (!receiverStr) return setStatus('Enter a receiver address first.', true);
+    let receiver;
+    try { receiver = new PublicKey(receiverStr); } catch { return setStatus('That receiver address is not valid.', true); }
+    const buyer = new PublicKey(address);
+    const sol = Number($('amount').value || '0');
+    const lamports = Math.round(sol * 1e9);
+    if (!(lamports > 0)) return setStatus('Enter a valid amount of SOL.', true);
+
+    setStatus(`Connected: ${address}. Fetching a recent blockhash…`);
+    const conn = await getConn();
+    const { blockhash } = await conn.getLatestBlockhash('confirmed');
+
+    // Exactly ONE instruction (a plain SOL transfer), ONE signer (the connected wallet itself, which also
+    // pays its own fee), built as a legacy (not v0) message. As bare-bones as a Solana transaction gets.
+    const message = new TransactionMessage({
+      payerKey: buyer,
+      recentBlockhash: blockhash,
+      instructions: [SystemProgram.transfer({ fromPubkey: buyer, toPubkey: receiver, lamports })],
+    }).compileToLegacyMessage();
+    const tx = new VersionedTransaction(message);
+
+    setStatus('Asking your wallet to sign — watch here for any security warning…');
+    const signedBytes = await adapter.sign(tx);
+    setStatus('Signed with no block from this page. Sending…');
+    const sig = await conn.sendRawTransaction(signedBytes, { maxRetries: 3 });
+    setStatus(`Sent. Signature: ${sig}`);
+  } catch (e) {
+    setStatus(e?.message || String(e), true);
+  }
+}
+
+$('go-btn').onclick = () => {
+  const found = findDetected();
+  if (found) { runTest(found); return; }
+  openModal();
+};
+</script>
+</body>
+</html>
