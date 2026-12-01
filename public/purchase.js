@@ -128,6 +128,11 @@ export const pk = (s) => new PublicKey(s);
 // ---------------------------------------------------------------------------
 export const JUPITER_V6 = new PublicKey('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4');
 export const COMPUTE_BUDGET = new PublicKey('ComputeBudget111111111111111111111111111111');
+// Phantom's own safety-assertion program: it appends an instruction here that asserts the
+// transaction's final state matches what it simulated, as an extra guard against last-second
+// substitution. It never moves funds itself, so it's safe to let through unexamined -- the real
+// safety net is verifyDirectEffects/verifyEffects actually checking balance deltas afterward.
+export const LIGHTHOUSE_PROGRAM = new PublicKey('L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95');
 export const WSOL = NATIVE_MINT;
 
 // The two token programs a buyer's payment token can belong to. The SALE token itself must stay a classic token.
@@ -290,6 +295,10 @@ export function decodeDirectTokenPurchase(tx, { seller, receiver, mint, payMint,
       if (ix.data[0] !== 2 && ix.data[0] !== 3) fail(`compute budget: ${describe()}`);
       continue;
     }
+    // Phantom's own safety-assertion instruction (see the comment on LIGHTHOUSE_PROGRAM above).
+    // It doesn't move funds, so we let it through unexamined here; verifyDirectEffects below still
+    // checks the actual balance changes independently of what this instruction asserts.
+    if (ix.programId.equals(LIGHTHOUSE_PROGRAM)) continue;
     if (ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)) {
       if (ix.data.length > 1 || (ix.data.length === 1 && ix.data[0] > 1)) fail(`account setup: ${describe()}`);
       const [payer, ata, owner, m] = ix.keys.map((k) => k.pubkey);
