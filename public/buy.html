@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>FLOAT Sale</title>
+<link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
+<link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
 <style>
   :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -103,6 +105,8 @@
   <h1>Please use your phone</h1>
   <p class="muted">FLOAT is built for mobile — you'll need a phone to connect a wallet and buy $FLOAT.</p>
   <p class="muted">Open this page on your phone's browser to continue.</p>
+  <img src="/assets/qr-floatlaunch.png" alt="QR code for www.floatlaunch.live" width="180" height="180" style="border-radius:12px; margin:4px 0;" />
+  <p class="muted">Or scan this with your phone's camera.</p>
   <button id="copy-link" class="pill outline">Copy page link</button>
   <p id="copy-note" class="muted" style="min-height:1.2em;"></p>
 </div>
@@ -112,6 +116,7 @@
     <img src="/assets/float-logo.jpg" alt="" />
     <div class="brand">FLOAT</div>
     <nav class="menu">
+      <a href="https://www.floatlaunch.xyz">Home</a>
       <a href="/">Sale</a>
     </nav>
     <a class="x" href="https://x.com/floatdotxyz" target="_blank" rel="noopener">𝕏</a>
@@ -205,8 +210,9 @@ const setStatus = (t, err = false) => { $('status').textContent = t; $('status')
 const setModalStatus = (t, err = false) => { $('modal-status').textContent = t; $('modal-status').classList.toggle('err', err); };
 
 $('copy-link').onclick = async () => {
-  try { await navigator.clipboard.writeText(location.href); $('copy-note').textContent = 'Copied! Send it to your phone.'; }
-  catch { $('copy-note').textContent = location.href; }
+  const link = 'https://www.floatlaunch.live';
+  try { await navigator.clipboard.writeText(link); $('copy-note').textContent = 'Copied! Send it to your phone.'; }
+  catch { $('copy-note').textContent = link; }
 };
 
 let config = { enabled: false }; // from /api/config (the sale's own backend, untouched)
@@ -235,12 +241,7 @@ const WALLETS = [
     link: (u) => `jupiter://browse/${enc(u)}` },
   { label: 'OKX Wallet', logo: 'https://cdn.brandfetch.io/idtn7Q7xkM/w/200/h/200/theme/dark/id-r2j9Fha.png', color: '#1a1a1e', mono: 'OKX',
     match: /okx/i, legacy: () => window.okxwallet?.solana,
-    link: (u) => `https://web3.okx.com/download?deeplink=${enc('okx://wallet/dapp/url?dappUrl=' + enc(u))}`,
-    // OKX Wallet also supports several other SVM-compatible networks (Sonic SVM, Eclipse, SOON,
-    // svmBNB) behind the same account, picked from a network switcher inside OKX itself. If that's
-    // set to anything but Solana, OKX will try to sign against the wrong network and the purchase
-    // will fail (wrong balance, "Unknown transaction"). We can't switch it for them, so we ask first.
-    networkNotice: 'OKX Wallet supports several networks on the same account (Solana, Sonic SVM, Eclipse, SOON, svmBNB).\n\nBefore continuing: open OKX Wallet and make sure its active network is set to Solana, not one of the others -- otherwise this purchase will fail.\n\nTap OK once it\'s set to Solana, or Cancel to pick a different wallet.' },
+    link: (u) => `https://web3.okx.com/download?deeplink=${enc('okx://wallet/dapp/url?dappUrl=' + enc(u))}` },
   { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG',
     match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana,
     link: (u) => `https://bkcode.vip?action=dapp&url=${u}` },
@@ -377,7 +378,6 @@ async function connectWallet(def, statusFn = setStatus) {
     location.href = def.link(pageUrl);
     return;
   }
-  if (def.networkNotice && !confirm(def.networkNotice)) return;
   const myToken = ++connectToken;
   while (connectToken === myToken) {
     try {
