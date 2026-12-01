@@ -69,7 +69,8 @@ const fail = (why) => {
   throw new Error(`Unexpected transaction: ${why}`);
 };
 
-// Strictly decodes a purchase transaction. Throws unless it is exactly the three instructions above.
+// Strictly decodes a purchase transaction. Throws unless it has exactly the account-setup, payment
+// and delivery instructions above (plus any tolerated wallet-injected instructions, see below).
 export function decodePurchase(tx, { seller, receiver, mint }) {
   const msg = tx.message;
   if (msg.addressTableLookups.length) fail('lookup tables');
@@ -79,40 +80,64 @@ export function decodePurchase(tx, { seller, receiver, mint }) {
   const buyer = keys[1];
   if (buyer.equals(seller) || buyer.equals(receiver)) fail('bad buyer');
 
+  // Doesn't assume a fixed instruction count/order -- some wallets (Phantom included) add their own
+  // compute-budget/priority-fee instruction and a Lighthouse safety-assertion instruction when
+  // signing. Those are tolerated here (Lighthouse doesn't move funds; verifyEffects below checks
+  // the actual balance deltas independently either way); everything else must match exactly.
   const ixs = TransactionMessage.decompile(msg).instructions;
-  if (ixs.length !== 3) fail('instruction count');
-  const [ata, pay, deliver] = ixs;
   const buyerAta = getAssociatedTokenAddressSync(mint, buyer);
   const sellerAta = getAssociatedTokenAddressSync(mint, seller);
 
-  if (!ata.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID) || ata.data.length !== 1 || ata.data[0] !== 1) fail('account setup');
-  const [k0, k1, k2, k3] = ata.keys.map((k) => k.pubkey);
-  if (!k0.equals(seller) || !k1.equals(buyerAta) || !k2.equals(buyer) || !k3.equals(mint)) fail('account setup keys');
-
-  if (!pay.programId.equals(SystemProgram.programId) || SystemInstruction.decodeInstructionType(pay) !== 'Transfer') fail('payment');
-  const t = SystemInstruction.decodeTransfer(pay);
-  if (!t.fromPubkey.equals(buyer) || !t.toPubkey.equals(receiver)) fail('payment route');
-  const lamports = BigInt(t.lamports);
-  if (lamports <= 0n) fail('payment amount');
-
-  if (!deliver.programId.equals(TOKEN_PROGRAM_ID) || deliver.data[0] !== 12) fail('delivery');
-  const d = decodeTransferCheckedInstruction(deliver, TOKEN_PROGRAM_ID);
-  if (
-    !d.keys.mint.pubkey.equals(mint) ||
-    !d.keys.source.pubkey.equals(sellerAta) ||
-    !d.keys.destination.pubkey.equals(buyerAta) ||
-    !d.keys.owner.pubkey.equals(seller)
-  ) {
-    fail('delivery route');
+  let ataCount = 0, pay = null, deliver = null;
+  for (const ix of ixs) {
+    if (ix.programId.equals(COMPUTE_BUDGET)) {
+      if (ix.data[0] !== 2 && ix.data[0] !== 3) fail('compute budget');
+      continue;
+    }
+    if (ix.programId.equals(LIGHTHOUSE_PROGRAM)) continue;
+    if (ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)) {
+      if (ix.data.length > 1 || (ix.data.length === 1 && ix.data[0] > 1)) fail('account setup');
+      const [k0, k1, k2, k3] = ix.keys.map((k) => k.pubkey);
+      if (!(k0.equals(seller) && k1.equals(buyerAta) && k2.equals(buyer) && k3.equals(mint))) fail('account setup keys');
+      ataCount++;
+      continue;
+    }
+    if (ix.programId.equals(SystemProgram.programId) && SystemInstruction.decodeInstructionType(ix) === 'Transfer') {
+      const t = SystemInstruction.decodeTransfer(ix);
+      if (!t.fromPubkey.equals(buyer) || !t.toPubkey.equals(receiver)) fail('payment route');
+      if (pay) fail('multiple payments');
+      pay = t;
+      continue;
+    }
+    if (ix.programId.equals(TOKEN_PROGRAM_ID) && ix.data[0] === 12) {
+      const d = decodeTransferCheckedInstruction(ix, TOKEN_PROGRAM_ID);
+      if (
+        !d.keys.mint.pubkey.equals(mint) ||
+        !d.keys.source.pubkey.equals(sellerAta) ||
+        !d.keys.destination.pubkey.equals(buyerAta) ||
+        !d.keys.owner.pubkey.equals(seller)
+      ) {
+        fail('delivery route');
+      }
+      if (deliver) fail('multiple deliveries');
+      deliver = d;
+      continue;
+    }
+    fail('unexpected instruction');
   }
-  if (d.data.amount <= 0n) fail('delivery amount');
+  if (ataCount !== 1) fail('account setup');
+  if (!pay) fail('payment');
+  if (!deliver) fail('delivery');
+  const lamports = BigInt(pay.lamports);
+  if (lamports <= 0n) fail('payment amount');
+  if (deliver.data.amount <= 0n) fail('delivery amount');
 
   return {
     buyer: buyer.toBase58(),
     buyerAta: buyerAta.toBase58(),
     lamports,
-    tokenRaw: BigInt(d.data.amount),
-    decimals: d.data.decimals,
+    tokenRaw: BigInt(deliver.data.amount),
+    decimals: deliver.data.decimals,
   };
 }
 
