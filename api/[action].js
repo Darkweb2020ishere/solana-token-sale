@@ -23,7 +23,9 @@ import {
 } from '@solana/spl-token';
 import {
   WSOL,
+  buildDirectTokenPurchase,
   buildPurchase,
+  decodeDirectTokenPurchase,
   decodePurchase,
   decodeTokenPurchase,
   isTokenPurchase,
@@ -223,6 +225,35 @@ async function verifyEffects(tx, d, simOpts) {
   return { spent, received };
 }
 
+// TEMPORARY TEST MODE -- Phantom only (see buildDirectTokenPurchase in purchase.js). Simpler than
+// verifyEffects above because there's no WSOL leg to check: the seller just receives the payment
+// token directly.
+async function verifyDirectEffects(tx, d, simOpts) {
+  const addrs = [d.srcAta, d.buyerAta, d.buyer].map((a) => new PublicKey(a));
+  const pre = await conn.getMultipleAccountsInfo(addrs);
+  const sim = await conn.simulateTransaction(tx, {
+    commitment: 'confirmed',
+    ...simOpts,
+    accounts: { encoding: 'base64', addresses: addrs.map((a) => a.toBase58()) },
+  });
+  if (sim.value.err) {
+    const err = JSON.stringify(sim.value.err);
+    if (err.includes('BlockhashNotFound')) throw new Error('Quote expired. Please get a new quote.');
+    throw new Error(`Transaction would fail (${err}). Try a smaller amount or another token.`);
+  }
+  const post = sim.value.accounts.map(fromSim);
+  const [srcPre, ataPre, buyerPre] = pre;
+  const [srcPost, ataPost, buyerPost] = post;
+  const spent = tokenAmount(srcPre) - tokenAmount(srcPost);
+  const delivered = tokenAmount(ataPost) - tokenAmount(ataPre);
+  const solBefore = BigInt(buyerPre?.lamports ?? 0);
+  const solAfter = BigInt(buyerPost?.lamports ?? 0);
+  if (spent !== d.amountIn) throw new Error('Check failed: payment amount mismatch');
+  if (delivered !== d.tokenRaw) throw new Error('Check failed: delivery amount mismatch');
+  if (solAfter < solBefore) throw new Error('Check failed: your SOL balance would change');
+  return { spent, delivered };
+}
+
 export default async function handler(req, res) {
   const action = req.query.action;
   let payNote = ''; // names the Token-2022 features of the payment token, added to any error so the reason is clear
@@ -363,6 +394,29 @@ export default async function handler(req, res) {
       const tokenRaw = tokensForLamports(minOut, tokensPerSol, decimals);
       if (BigInt(stock.value.amount) < tokenRaw) return bad(res, 'Not enough tokens left for that amount');
 
+      // TEMPORARY TEST MODE -- Phantom only (see the long comment on buildDirectTokenPurchase in
+      // purchase.js). Still priced exactly like the real swap above (same Jupiter quote, same
+      // tokenRaw), but the buyer's token goes straight to the seller instead of being swapped to SOL,
+      // so there's no Jupiter instruction or lookup table left for Phantom's scanner to simulate.
+      if (req.body.wallet === 'Phantom') {
+        const tx = buildDirectTokenPurchase({
+          buyer, seller: seller.publicKey, receiver, mint, decimals,
+          payMint, payProgram, payDecimals, amountIn, tokenRaw, blockhash,
+        });
+        const d = decodeDirectTokenPurchase(tx, { seller: seller.publicKey, receiver, mint, payMint, payProgram });
+        if (d.amountIn !== amountIn) return bad(res, 'Quote mismatch. Please try again.');
+        await verifyDirectEffects(tx, d, { sigVerify: false, replaceRecentBlockhash: true });
+        tx.sign([seller]);
+        const dripResult = await maybeDrip(req, buyer, req.body.wallet).catch((e) => { console.error('Gas top-up failed', e); return { skipped: 'the top-up could not be sent (a temporary error)' }; });
+        return res.json({
+          transaction: Buffer.from(tx.serialize()).toString('base64'),
+          minOutLamports: minOut.toString(),
+          testNoSwap: true,
+          ...(dripResult?.sig ? { drip: dripResult.sig, dripLamports: DRIP_LAMPORTS.toString() } : {}),
+          ...(dripResult?.skipped ? { dripSkipped: dripResult.skipped } : {}),
+        });
+      }
+
       const recvWsol = getAssociatedTokenAddressSync(WSOL, receiver);
       const built = await jup('/swap/v1/swap-instructions', {
         method: 'POST',
@@ -433,7 +487,14 @@ export default async function handler(req, res) {
 
     if (action === 'submit') {
       const tx = VersionedTransaction.deserialize(Buffer.from(String(req.body.transaction), 'base64'));
-      if (isTokenPurchase(tx)) {
+      if (req.body.payMint && req.body.wallet === 'Phantom') {
+        // TEMPORARY TEST MODE -- Phantom only. See the matching branch in /api/quote.
+        if (!swapEnabled) return bad(res, 'Paying with other tokens is not available yet');
+        const payMint = new PublicKey(String(req.body.payMint));
+        const payProgram = await tokenProgramOf(payMint);
+        const d = decodeDirectTokenPurchase(tx, { seller: seller.publicKey, receiver, mint, payMint, payProgram });
+        await verifyDirectEffects(tx, d, { sigVerify: true });
+      } else if (isTokenPurchase(tx)) {
         if (!swapEnabled) return bad(res, 'Paying with other tokens is not available yet');
         const tables = await loadLookupTables(conn, tableKeys(tx));
         const payMint = new PublicKey(String(req.body.payMint));

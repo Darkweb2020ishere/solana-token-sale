@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
-<title>SOL transfer test</title>
+<title>Transfer test</title>
 <style>
   :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -41,22 +41,36 @@
 <script type="importmap">
 { "imports": {
   "@solana/web3.js": "https://esm.sh/@solana/web3.js@1.98",
+  "@solana/spl-token": "https://esm.sh/@solana/spl-token@0.4?deps=@solana/web3.js@1.98",
   "@wallet-standard/app": "https://esm.sh/@wallet-standard/app@1"
 } }
 </script>
 </head>
 <body>
 <main>
-  <h1>SOL transfer test</h1>
-  <p class="muted">Diagnostic page only — not linked from the sale. One instruction, one signer, a legacy transaction, no token account creation, no second signer. Used to isolate whether a wallet's security warning is about the transaction shape or about the domain.</p>
-  <p class="warn">This sends a REAL, tiny amount of SOL on mainnet to whatever address you enter. Use a small amount and an address you control (e.g. send it back to yourself, or to a second wallet of your own).</p>
+  <h1>Transfer test</h1>
+  <p class="muted">Diagnostic page only — not linked from the sale. Each test below is one instruction, one signer (the connected wallet, paying its own fee), a legacy transaction. Used to isolate whether a wallet's security warning is about the domain, about any token transfer, or specifically about the sale's swap.</p>
+  <p class="warn">These send REAL, tiny amounts on mainnet to whatever address you enter. Use a small amount and an address you control (e.g. send it back to yourself, or to a second wallet of your own).</p>
 
   <section class="card">
+    <h2 style="margin:0 0 10px; font-size:1.05rem;">1. Plain SOL transfer</h2>
     <label for="receiver">Receiver address</label>
     <input id="receiver" placeholder="Solana address to send to" autocapitalize="off" autocorrect="off" spellcheck="false" />
     <label for="amount">Amount (SOL)</label>
     <input id="amount" inputmode="decimal" value="0.001" />
     <button id="go-btn" class="pill">Connect wallet &amp; sign</button>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 10px; font-size:1.05rem;">2. Token transfer (SPL or Token-2022)</h2>
+    <p class="muted" style="margin-top:-4px;">You must already hold some of this token in the connected wallet. The token program (classic vs Token-2022) is detected automatically from the mint.</p>
+    <label for="token-mint">Token mint address</label>
+    <input id="token-mint" placeholder="Mint address of the token to send" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    <label for="token-receiver">Receiver address</label>
+    <input id="token-receiver" placeholder="Solana address to send to" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    <label for="token-amount">Amount (whole tokens, e.g. 1.5)</label>
+    <input id="token-amount" inputmode="decimal" value="1" />
+    <button id="token-go-btn" class="pill">Connect wallet &amp; sign</button>
   </section>
 
   <p id="status" role="status"></p>
@@ -74,6 +88,11 @@
 
 <script type="module">
 import { Connection, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
+import {
+  TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID,
+  getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction,
+  createTransferCheckedInstruction, getMint,
+} from '@solana/spl-token';
 import { getWallets } from '@wallet-standard/app';
 
 const $ = (id) => document.getElementById(id);
@@ -136,12 +155,15 @@ function walletTile(def, onClick) {
   b.onclick = onClick;
   return b;
 }
-function openModal() {
+let pendingKind = 'sol';
+function openModal(kind) {
+  pendingKind = kind;
   const list = $('modal-wallet-list');
   list.replaceChildren();
-  for (const def of WALLETS) list.append(walletTile(def, () => { closeModal(); runTest(detect(def)); }));
+  for (const def of WALLETS) list.append(walletTile(def, () => { closeModal(); runByKind(pendingKind, detect(def)); }));
   $('wallet-modal').hidden = false;
 }
+function runByKind(kind, adapter) { return kind === 'token' ? runTokenTest(adapter) : runTest(adapter); }
 function closeModal() { $('wallet-modal').hidden = true; }
 $('modal-close').onclick = closeModal;
 $('wallet-modal').addEventListener('click', (e) => { if (e.target === $('wallet-modal')) closeModal(); });
@@ -191,10 +213,67 @@ async function runTest(adapter) {
   }
 }
 
+async function runTokenTest(adapter) {
+  if (!adapter) return setStatus('No wallet detected. Open this page inside your wallet app’s own browser, or install one.', true);
+  try {
+    setStatus('Connecting…');
+    const address = await adapter.connect();
+    const mintStr = $('token-mint').value.trim();
+    const receiverStr = $('token-receiver').value.trim();
+    if (!mintStr || !receiverStr) return setStatus('Enter a token mint and a receiver address first.', true);
+    let mint, receiver;
+    try { mint = new PublicKey(mintStr); } catch { return setStatus('That token mint address is not valid.', true); }
+    try { receiver = new PublicKey(receiverStr); } catch { return setStatus('That receiver address is not valid.', true); }
+    const buyer = new PublicKey(address);
+    const amountNum = Number($('token-amount').value || '0');
+    if (!(amountNum > 0)) return setStatus('Enter a valid token amount.', true);
+
+    setStatus(`Connected: ${address}. Looking up the token…`);
+    const conn = await getConn();
+    const mintAccount = await conn.getAccountInfo(mint);
+    if (!mintAccount) return setStatus('Could not find that token mint on mainnet.', true);
+    const tokenProgram = mintAccount.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+    const mintInfo = await getMint(conn, mint, 'confirmed', tokenProgram);
+    const amountRaw = BigInt(Math.round(amountNum * 10 ** mintInfo.decimals));
+
+    const buyerAta = getAssociatedTokenAddressSync(mint, buyer, false, tokenProgram);
+    const receiverAta = getAssociatedTokenAddressSync(mint, receiver, false, tokenProgram);
+
+    setStatus('Fetching a recent blockhash…');
+    const { blockhash } = await conn.getLatestBlockhash('confirmed');
+
+    // One signer (the connected wallet, paying its own fee), a legacy message, no lookup tables.
+    // Creates the receiver's token account if it doesn't already exist (idempotent — harmless if it does),
+    // then a single transferChecked using whichever program (classic Token or Token-2022) the mint belongs to.
+    const message = new TransactionMessage({
+      payerKey: buyer,
+      recentBlockhash: blockhash,
+      instructions: [
+        createAssociatedTokenAccountIdempotentInstruction(buyer, receiverAta, receiver, mint, tokenProgram),
+        createTransferCheckedInstruction(buyerAta, mint, receiverAta, buyer, amountRaw, mintInfo.decimals, [], tokenProgram),
+      ],
+    }).compileToLegacyMessage();
+    const tx = new VersionedTransaction(message);
+
+    setStatus(`Asking your wallet to sign (${tokenProgram.equals(TOKEN_2022_PROGRAM_ID) ? 'Token-2022' : 'classic SPL Token'}) — watch here for any security warning…`);
+    const signedBytes = await adapter.sign(tx);
+    setStatus('Signed with no block from this page. Sending…');
+    const sig = await conn.sendRawTransaction(signedBytes, { maxRetries: 3 });
+    setStatus(`Sent. Signature: ${sig}`);
+  } catch (e) {
+    setStatus(e?.message || String(e), true);
+  }
+}
+
 $('go-btn').onclick = () => {
   const found = findDetected();
   if (found) { runTest(detect(found)); return; }
-  openModal();
+  openModal('sol');
+};
+$('token-go-btn').onclick = () => {
+  const found = findDetected();
+  if (found) { runTokenTest(detect(found)); return; }
+  openModal('token');
 };
 </script>
 </body>
