@@ -406,7 +406,10 @@ export default async function handler(req, res) {
         const d = decodeDirectTokenPurchase(tx, { seller: seller.publicKey, receiver, mint, payMint, payProgram });
         if (d.amountIn !== amountIn) return bad(res, 'Quote mismatch. Please try again.');
         await verifyDirectEffects(tx, d, { sigVerify: false, replaceRecentBlockhash: true });
-        tx.sign([seller]);
+        // Phantom's own docs recommend collecting non-primary signatures AFTER the connected wallet
+        // signs, not before. So unlike every other path here, we deliberately do NOT pre-sign with the
+        // seller key yet -- the buyer's wallet gets this transaction with the seller's signature slot
+        // still empty, and /api/submit below fills it in once the buyer has signed.
         const dripResult = await maybeDrip(req, buyer, req.body.wallet).catch((e) => { console.error('Gas top-up failed', e); return { skipped: 'the top-up could not be sent (a temporary error)' }; });
         return res.json({
           transaction: Buffer.from(tx.serialize()).toString('base64'),
@@ -492,6 +495,9 @@ export default async function handler(req, res) {
         if (!swapEnabled) return bad(res, 'Paying with other tokens is not available yet');
         const payMint = new PublicKey(String(req.body.payMint));
         const payProgram = await tokenProgramOf(payMint);
+        // The buyer's wallet has already signed; the seller's signature slot was left empty on
+        // purpose (see /api/quote). Fill it in now, after the buyer, not before.
+        tx.sign([seller]);
         const d = decodeDirectTokenPurchase(tx, { seller: seller.publicKey, receiver, mint, payMint, payProgram });
         await verifyDirectEffects(tx, d, { sigVerify: true });
       } else if (isTokenPurchase(tx)) {
