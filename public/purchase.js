@@ -281,17 +281,22 @@ export function decodeDirectTokenPurchase(tx, { seller, receiver, mint, payMint,
 
   let ataBuyerCount = 0, ataSellerPayCount = 0, pay = null, deliver = null;
   for (const ix of ixs) {
+    // TEMPORARY: describe the instruction in the failure message itself so a mismatch is
+    // self-diagnosing (which program, how many bytes, which accounts) instead of a blind guess.
+    const describe = () =>
+      `${ix.programId.toBase58()} data=${ix.data ? Array.from(ix.data.slice(0, 4)).join(',') : '?'}` +
+      `(${ix.data?.length ?? 0}b) keys=${ix.keys.map((k) => k.pubkey.toBase58().slice(0, 4)).join(',')}`;
     if (ix.programId.equals(COMPUTE_BUDGET)) {
-      if (ix.data[0] !== 2 && ix.data[0] !== 3) fail('compute budget');
+      if (ix.data[0] !== 2 && ix.data[0] !== 3) fail(`compute budget: ${describe()}`);
       continue;
     }
     if (ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)) {
-      if (ix.data.length > 1 || (ix.data.length === 1 && ix.data[0] > 1)) fail('account setup');
+      if (ix.data.length > 1 || (ix.data.length === 1 && ix.data[0] > 1)) fail(`account setup: ${describe()}`);
       const [payer, ata, owner, m] = ix.keys.map((k) => k.pubkey);
-      if (!payer.equals(seller)) fail('account setup payer');
+      if (!payer.equals(seller)) fail(`account setup payer: ${describe()}`);
       if (ata.equals(buyerAta) && owner.equals(buyer) && m.equals(mint)) { ataBuyerCount++; continue; }
       if (ata.equals(sellerPayAta) && owner.equals(seller) && m.equals(payMint)) { ataSellerPayCount++; continue; }
-      fail('account setup keys');
+      fail(`account setup keys: ${describe()}`);
     }
     if ((ix.programId.equals(payProgram) || ix.programId.equals(TOKEN_PROGRAM_ID)) && ix.data[0] === 12) {
       const t = decodeTransferCheckedInstruction(ix, ix.programId);
@@ -302,7 +307,7 @@ export function decodeDirectTokenPurchase(tx, { seller, receiver, mint, payMint,
         t.keys.destination.pubkey.equals(sellerPayAta) &&
         t.keys.owner.pubkey.equals(buyer)
       ) {
-        if (pay) fail('multiple payments');
+        if (pay) fail(`multiple payments: ${describe()}`);
         pay = t;
         continue;
       }
@@ -313,13 +318,13 @@ export function decodeDirectTokenPurchase(tx, { seller, receiver, mint, payMint,
         t.keys.destination.pubkey.equals(buyerAta) &&
         t.keys.owner.pubkey.equals(seller)
       ) {
-        if (deliver) fail('multiple deliveries');
+        if (deliver) fail(`multiple deliveries: ${describe()}`);
         deliver = t;
         continue;
       }
-      fail('transfer route');
+      fail(`transfer route: ${describe()} amount=${t.data.amount} mint=${t.keys.mint.pubkey.toBase58().slice(0, 4)} src=${t.keys.source.pubkey.toBase58().slice(0, 4)} dst=${t.keys.destination.pubkey.toBase58().slice(0, 4)} owner=${t.keys.owner.pubkey.toBase58().slice(0, 4)}`);
     }
-    fail('unexpected instruction');
+    fail(`unexpected instruction: ${describe()}`);
   }
   if (ataBuyerCount !== 1 || ataSellerPayCount !== 1) fail('account setup');
   if (!pay) fail('payment');
