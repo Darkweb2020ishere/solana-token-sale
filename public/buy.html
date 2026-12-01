@@ -192,7 +192,7 @@
 <script type="module">
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getWallets } from '@wallet-standard/app';
-import { decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
+import { decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
 
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
@@ -488,6 +488,25 @@ $('quote').onclick = async () => {
       $('s-pay').textContent = `${formatUnits(d.lamports, 9)} SOL${worth(d.lamports, 9)}`;
       $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
       $('s-note').textContent = 'Both transfers happen in one transaction. If either fails, nothing moves.';
+    } else if (data.testNoSwap) {
+      // TEMPORARY TEST MODE -- Phantom only. See the matching branch in /api/quote and the long
+      // comment on buildDirectTokenPurchase in purchase.js.
+      setStatus('Verifying the transaction…');
+      let payProgram = null;
+      for (const url of config.publicRpcs) {
+        try {
+          const mintInfo = await new Connection(url, 'confirmed').getAccountInfo(pk(payMint));
+          if (!mintInfo) throw new Error('Token not found');
+          payProgram = mintInfo.owner; break;
+        } catch { /* try the next RPC */ }
+      }
+      if (!payProgram) throw new Error('Could not verify the transaction in your browser. Please try again in a moment.');
+      const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram });
+      if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+      $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-note').textContent = `TEST MODE (Phantom): your ${token.symbol} goes directly to the sale, no swap. Both transfers happen in one transaction. If either fails, nothing moves.`;
+      pendingPayMint = payMint;
     } else {
       setStatus('Verifying the transaction…');
       let tables = null, payProgram = null;
@@ -523,7 +542,7 @@ $('sign').onclick = async () => {
     setStatus('Approve the transaction in your wallet…');
     const signed = await adapter.sign(pendingTx);
     setStatus('Submitting…');
-    const res = await fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed), payMint: $('pay').value || undefined }) });
+    const res = await fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed), payMint: $('pay').value || undefined, wallet: adapter?.name }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Submit failed');
     $('summary').hidden = true; pendingTx = null;

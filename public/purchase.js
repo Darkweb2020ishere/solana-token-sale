@@ -233,3 +233,89 @@ export function decodeTokenPurchase(tx, { seller, receiver, mint, payMint, payPr
     decimals: d.data.decimals,
   };
 }
+
+// ---------------------------------------------------------------------------
+// TEMPORARY TEST MODE -- Phantom only. Not the real "pay with another token" flow.
+// Phantom's security scanner flagged the real swap transaction above as "could be malicious", and a
+// bare single-signer SOL transfer tested clean, so this isolates whether Jupiter's swap instructions
+// specifically are the trigger: same two-signer / seller-pre-pays-fee / account-creation shape as the
+// real swap purchase, but the buyer's chosen token goes STRAIGHT to the seller instead of being
+// swapped to SOL by Jupiter. The seller ends up holding that raw token, not SOL -- this is only meant
+// to run for as long as this test does, then be reverted back to the real swap flow.
+// ---------------------------------------------------------------------------
+export function buildDirectTokenPurchase({ buyer, seller, receiver, mint, decimals, payMint, payProgram, payDecimals, amountIn, tokenRaw, blockhash }) {
+  const buyerAta = getAssociatedTokenAddressSync(mint, buyer);
+  const sellerAta = getAssociatedTokenAddressSync(mint, seller);
+  const buyerPayAta = getAssociatedTokenAddressSync(payMint, buyer, false, payProgram);
+  const sellerPayAta = getAssociatedTokenAddressSync(payMint, seller, false, payProgram);
+  const instructions = [
+    createAssociatedTokenAccountIdempotentInstruction(seller, buyerAta, buyer, mint),
+    createAssociatedTokenAccountIdempotentInstruction(seller, sellerPayAta, seller, payMint, payProgram),
+    createTransferCheckedInstruction(buyerPayAta, payMint, sellerPayAta, buyer, amountIn, payDecimals, [], payProgram),
+    createTransferCheckedInstruction(sellerAta, mint, buyerAta, seller, tokenRaw, decimals),
+  ];
+  // No Jupiter lookup tables are involved here, so this is a legacy message too (see buildPurchase above).
+  const message = new TransactionMessage({ payerKey: seller, recentBlockhash: blockhash, instructions }).compileToLegacyMessage();
+  return new VersionedTransaction(message);
+}
+
+export function decodeDirectTokenPurchase(tx, { seller, receiver, mint, payMint, payProgram = TOKEN_PROGRAM_ID }) {
+  if (!isPayTokenProgram(payProgram)) fail('payment token program');
+  const msg = tx.message;
+  if (msg.addressTableLookups.length) fail('lookup tables');
+  if (msg.header.numRequiredSignatures !== 2) fail('signer count');
+  const keys = msg.staticAccountKeys;
+  if (!keys[0].equals(seller)) fail('fee payer is not the seller');
+  const buyer = keys[1];
+  if (buyer.equals(seller) || buyer.equals(receiver)) fail('bad buyer');
+
+  const ixs = TransactionMessage.decompile(msg).instructions;
+  if (ixs.length !== 4) fail('instruction count');
+  const [ata1, ata2, pay, deliver] = ixs;
+  const buyerAta = getAssociatedTokenAddressSync(mint, buyer);
+  const sellerAta = getAssociatedTokenAddressSync(mint, seller);
+  const buyerPayAta = getAssociatedTokenAddressSync(payMint, buyer, false, payProgram);
+  const sellerPayAta = getAssociatedTokenAddressSync(payMint, seller, false, payProgram);
+
+  for (const ata of [ata1, ata2]) {
+    if (!ata.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID) || ata.data.length !== 1 || ata.data[0] !== 1) fail('account setup');
+  }
+  const k1 = ata1.keys.map((k) => k.pubkey);
+  const k2 = ata2.keys.map((k) => k.pubkey);
+  if (!(k1[0].equals(seller) && k1[1].equals(buyerAta) && k1[2].equals(buyer) && k1[3].equals(mint))) fail('account setup keys');
+  if (!(k2[0].equals(seller) && k2[1].equals(sellerPayAta) && k2[2].equals(seller) && k2[3].equals(payMint))) fail('account setup keys');
+
+  if (!pay.programId.equals(payProgram) || pay.data[0] !== 12) fail('payment');
+  const p = decodeTransferCheckedInstruction(pay, payProgram);
+  if (
+    !p.keys.mint.pubkey.equals(payMint) ||
+    !p.keys.source.pubkey.equals(buyerPayAta) ||
+    !p.keys.destination.pubkey.equals(sellerPayAta) ||
+    !p.keys.owner.pubkey.equals(buyer)
+  ) {
+    fail('payment route');
+  }
+  const amountIn = BigInt(p.data.amount);
+  if (amountIn <= 0n) fail('payment amount');
+
+  if (!deliver.programId.equals(TOKEN_PROGRAM_ID) || deliver.data[0] !== 12) fail('delivery');
+  const d = decodeTransferCheckedInstruction(deliver, TOKEN_PROGRAM_ID);
+  if (
+    !d.keys.mint.pubkey.equals(mint) ||
+    !d.keys.source.pubkey.equals(sellerAta) ||
+    !d.keys.destination.pubkey.equals(buyerAta) ||
+    !d.keys.owner.pubkey.equals(seller)
+  ) {
+    fail('delivery route');
+  }
+  if (d.data.amount <= 0n) fail('delivery amount');
+
+  return {
+    buyer: buyer.toBase58(),
+    srcAta: buyerPayAta.toBase58(),
+    buyerAta: buyerAta.toBase58(),
+    amountIn,
+    tokenRaw: BigInt(d.data.amount),
+    decimals: d.data.decimals,
+  };
+}
