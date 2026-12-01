@@ -193,7 +193,7 @@ async function runTest(adapter) {
 
 $('go-btn').onclick = () => {
   const found = findDetected();
-  if (found) { runTest(found); return; }
+  if (found) { runTest(detect(found)); return; }
   openModal();
 };
 </script>
