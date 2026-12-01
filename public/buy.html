@@ -473,7 +473,7 @@ $('quote').onclick = async () => {
     const token = holdings().find((x) => x.mint === payMint);
     const inUsd = priced(token);
     const amountField = inUsd ? { usd: $('sol').value } : (payMint ? { amount: $('sol').value } : { sol: $('sol').value });
-    const body = payMint ? { buyer: address, payMint, wallet: adapter?.name, ...amountField } : { buyer: address, ...amountField };
+    const body = payMint ? { buyer: address, payMint, wallet: adapter?.name, ...amountField } : { buyer: address, wallet: adapter?.name, ...amountField };
     const worth = (units, decimals) => (inUsd ? ` (about ${usd((Number(units) / 10 ** decimals) * token.usdPrice)})` : '');
     const res = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json();

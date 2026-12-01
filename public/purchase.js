@@ -269,53 +269,71 @@ export function decodeDirectTokenPurchase(tx, { seller, receiver, mint, payMint,
   const buyer = keys[1];
   if (buyer.equals(seller) || buyer.equals(receiver)) fail('bad buyer');
 
+  // Unlike the other decoders in this file, this one does NOT assume a fixed instruction count or
+  // order. Some wallets (Phantom included) add their own compute-budget / priority-fee instruction
+  // when signing, so we scan for exactly the instructions we need and allow (only) compute-budget
+  // instructions alongside them, the same way decodeTokenPurchase already tolerates them.
   const ixs = TransactionMessage.decompile(msg).instructions;
-  if (ixs.length !== 4) fail('instruction count');
-  const [ata1, ata2, pay, deliver] = ixs;
   const buyerAta = getAssociatedTokenAddressSync(mint, buyer);
   const sellerAta = getAssociatedTokenAddressSync(mint, seller);
   const buyerPayAta = getAssociatedTokenAddressSync(payMint, buyer, false, payProgram);
   const sellerPayAta = getAssociatedTokenAddressSync(payMint, seller, false, payProgram);
 
-  for (const ata of [ata1, ata2]) {
-    if (!ata.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID) || ata.data.length !== 1 || ata.data[0] !== 1) fail('account setup');
+  let ataBuyerCount = 0, ataSellerPayCount = 0, pay = null, deliver = null;
+  for (const ix of ixs) {
+    if (ix.programId.equals(COMPUTE_BUDGET)) {
+      if (ix.data[0] !== 2 && ix.data[0] !== 3) fail('compute budget');
+      continue;
+    }
+    if (ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)) {
+      if (ix.data.length > 1 || (ix.data.length === 1 && ix.data[0] > 1)) fail('account setup');
+      const [payer, ata, owner, m] = ix.keys.map((k) => k.pubkey);
+      if (!payer.equals(seller)) fail('account setup payer');
+      if (ata.equals(buyerAta) && owner.equals(buyer) && m.equals(mint)) { ataBuyerCount++; continue; }
+      if (ata.equals(sellerPayAta) && owner.equals(seller) && m.equals(payMint)) { ataSellerPayCount++; continue; }
+      fail('account setup keys');
+    }
+    if ((ix.programId.equals(payProgram) || ix.programId.equals(TOKEN_PROGRAM_ID)) && ix.data[0] === 12) {
+      const t = decodeTransferCheckedInstruction(ix, ix.programId);
+      if (
+        ix.programId.equals(payProgram) &&
+        t.keys.mint.pubkey.equals(payMint) &&
+        t.keys.source.pubkey.equals(buyerPayAta) &&
+        t.keys.destination.pubkey.equals(sellerPayAta) &&
+        t.keys.owner.pubkey.equals(buyer)
+      ) {
+        if (pay) fail('multiple payments');
+        pay = t;
+        continue;
+      }
+      if (
+        ix.programId.equals(TOKEN_PROGRAM_ID) &&
+        t.keys.mint.pubkey.equals(mint) &&
+        t.keys.source.pubkey.equals(sellerAta) &&
+        t.keys.destination.pubkey.equals(buyerAta) &&
+        t.keys.owner.pubkey.equals(seller)
+      ) {
+        if (deliver) fail('multiple deliveries');
+        deliver = t;
+        continue;
+      }
+      fail('transfer route');
+    }
+    fail('unexpected instruction');
   }
-  const k1 = ata1.keys.map((k) => k.pubkey);
-  const k2 = ata2.keys.map((k) => k.pubkey);
-  if (!(k1[0].equals(seller) && k1[1].equals(buyerAta) && k1[2].equals(buyer) && k1[3].equals(mint))) fail('account setup keys');
-  if (!(k2[0].equals(seller) && k2[1].equals(sellerPayAta) && k2[2].equals(seller) && k2[3].equals(payMint))) fail('account setup keys');
-
-  if (!pay.programId.equals(payProgram) || pay.data[0] !== 12) fail('payment');
-  const p = decodeTransferCheckedInstruction(pay, payProgram);
-  if (
-    !p.keys.mint.pubkey.equals(payMint) ||
-    !p.keys.source.pubkey.equals(buyerPayAta) ||
-    !p.keys.destination.pubkey.equals(sellerPayAta) ||
-    !p.keys.owner.pubkey.equals(buyer)
-  ) {
-    fail('payment route');
-  }
-  const amountIn = BigInt(p.data.amount);
+  if (ataBuyerCount !== 1 || ataSellerPayCount !== 1) fail('account setup');
+  if (!pay) fail('payment');
+  if (!deliver) fail('delivery');
+  const amountIn = BigInt(pay.data.amount);
   if (amountIn <= 0n) fail('payment amount');
-
-  if (!deliver.programId.equals(TOKEN_PROGRAM_ID) || deliver.data[0] !== 12) fail('delivery');
-  const d = decodeTransferCheckedInstruction(deliver, TOKEN_PROGRAM_ID);
-  if (
-    !d.keys.mint.pubkey.equals(mint) ||
-    !d.keys.source.pubkey.equals(sellerAta) ||
-    !d.keys.destination.pubkey.equals(buyerAta) ||
-    !d.keys.owner.pubkey.equals(seller)
-  ) {
-    fail('delivery route');
-  }
-  if (d.data.amount <= 0n) fail('delivery amount');
+  if (deliver.data.amount <= 0n) fail('delivery amount');
 
   return {
     buyer: buyer.toBase58(),
     srcAta: buyerPayAta.toBase58(),
     buyerAta: buyerAta.toBase58(),
     amountIn,
-    tokenRaw: BigInt(d.data.amount),
-    decimals: d.data.decimals,
+    tokenRaw: BigInt(deliver.data.amount),
+    decimals: deliver.data.decimals,
   };
 }

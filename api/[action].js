@@ -353,7 +353,12 @@ export default async function handler(req, res) {
         if (BigInt(balance) < lamports) return bad(res, 'Not enough SOL in your wallet');
         if (BigInt(stock.value.amount) < tokenRaw) return bad(res, 'Not enough tokens left for that amount');
         const tx = buildPurchase({ buyer, seller: seller.publicKey, receiver, mint, decimals, lamports, tokenRaw, blockhash });
-        tx.sign([seller]);
+        // TEMPORARY TEST MODE -- Phantom only. Same sign-order experiment as the token-pay path:
+        // Phantom's own docs recommend collecting non-primary signatures after the connected wallet
+        // signs, so for Phantom we leave the seller's signature slot empty here and fill it in
+        // during /api/submit, after the buyer has already signed. Every other wallet keeps the
+        // original order (seller pre-signs here, as always).
+        if (req.body.wallet !== 'Phantom') tx.sign([seller]);
         return res.json({ transaction: Buffer.from(tx.serialize()).toString('base64') });
       }
 
@@ -508,6 +513,9 @@ export default async function handler(req, res) {
         const d = decodeTokenPurchase(tx, { seller: seller.publicKey, receiver, mint, payMint, payProgram }, tables);
         await verifyEffects(tx, d, { sigVerify: true });
       } else {
+        // TEMPORARY TEST MODE -- Phantom only. See the matching branch in /api/quote: for Phantom,
+        // the seller's signature was deliberately left out above, so add it now, after the buyer.
+        if (req.body.wallet === 'Phantom') tx.sign([seller]);
         decodePurchase(tx, { seller: seller.publicKey, receiver, mint });
         const sim = await conn.simulateTransaction(tx, { sigVerify: true, commitment: 'confirmed' });
         if (sim.value.err) return bad(res, `Transaction would fail: ${JSON.stringify(sim.value.err)}`);
