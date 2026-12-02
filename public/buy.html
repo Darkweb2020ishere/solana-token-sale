@@ -247,7 +247,10 @@ const WALLETS = [
     link: (u) => `https://bkcode.vip?action=dapp&url=${u}` },
   { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW',
     match: /trust/i, legacy: () => window.trustwallet?.solana,
-    link: (u) => `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}` },
+    link: (u) => `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}`,
+    // Trust's own deep-link handoff (above) is occasionally unreliable and bounces back here
+    // instead of opening the dapp inside Trust. Give people a manual way forward if that happens.
+    deeplinkFallback: 'Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search (the search icon): https://www.floatlaunch.live/buy.html' },
   { label: 'Coinbase Wallet', logo: 'https://cdn.brandfetch.io/idwDWo4ONQ/w/400/h/400/theme/dark/icon.png', color: '#0052ff', mono: 'CB',
     match: /coinbase/i, legacy: () => window.coinbaseSolana,
     link: (u) => `https://go.cb-w.com/dapp?cb_url=${enc(u)}` },
@@ -375,12 +378,12 @@ function handleDropped(def) {
 async function connectWallet(def, statusFn = setStatus) {
   const found = detect(def);
   if (!found) {
-    // Wallet apps' own deep-link handoffs occasionally fail to open the dapp (an outage or change
-    // on the wallet's own side, not something this page controls) and bounce back to this tab
-    // instead. Leave a fallback message here so that if that happens, the person still has a way
-    // forward: open the wallet app themselves and paste this link into its built-in browser.
-    statusFn(`Opening ${def.label}… If nothing happens, open ${def.label} yourself, go to its built-in browser, and paste in: floatlaunch.live`);
-    setTimeout(() => { location.href = def.link(pageUrl); }, 50);
+    if (def.deeplinkFallback) {
+      statusFn(def.deeplinkFallback);
+      setTimeout(() => { location.href = def.link(pageUrl); }, 50);
+    } else {
+      location.href = def.link(pageUrl);
+    }
     return;
   }
   const myToken = ++connectToken;
