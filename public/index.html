@@ -455,7 +455,12 @@ function handleDropped(def) {
 async function connectWallet(def, statusFn = setStatus) {
   const found = detect(def);
   if (!found) {
-    location.href = def.link(buyPageUrl);
+    // Wallet apps' own deep-link handoffs occasionally fail to open the dapp (an outage or change
+    // on the wallet's own side, not something this page controls) and bounce back to this tab
+    // instead. Leave a fallback message here so that if that happens, the person still has a way
+    // forward: open the wallet app themselves and paste this link into its built-in browser.
+    statusFn(`Opening ${def.label}… If nothing happens, open ${def.label} yourself, go to its built-in browser, and paste in: floatlaunch.live`);
+    setTimeout(() => { location.href = def.link(buyPageUrl); }, 50);
     return;
   }
   const myToken = ++connectToken;
