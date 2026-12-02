@@ -292,7 +292,7 @@ const WALLETS = [
     link: (u) => `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}`,
     // Trust's own deep-link handoff (above) is occasionally unreliable and bounces back here
     // instead of opening the dapp inside Trust. Give people a manual way forward if that happens.
-    deeplinkFallback: 'Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search (the search icon): https://www.floatlaunch.live/buy.html' },
+    deeplinkFallback: 'Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search 🔍 : https://www.floatlaunch.live/buy.html' },
   { label: 'Coinbase Wallet', logo: 'https://cdn.brandfetch.io/idwDWo4ONQ/w/400/h/400/theme/dark/icon.png', color: '#0052ff', mono: 'CB',
     match: /coinbase/i, legacy: () => window.coinbaseSolana,
     link: (u) => `https://go.cb-w.com/dapp?cb_url=${enc(u)}` },
