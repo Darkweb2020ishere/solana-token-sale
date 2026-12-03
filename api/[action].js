@@ -352,7 +352,7 @@ export default async function handler(req, res) {
         ]);
         if (BigInt(balance) < lamports) return bad(res, 'Not enough SOL in your wallet');
         if (BigInt(stock.value.amount) < tokenRaw) return bad(res, 'Not enough tokens left for that amount');
-        const tx = buildPurchase({ buyer, seller: seller.publicKey, receiver, mint, decimals, lamports, tokenRaw, blockhash });
+        const tx = buildPurchase({ buyer, seller: seller.publicKey, receiver, mint, decimals, lamports, tokenRaw, blockhash, legacy: req.body.wallet === 'Phantom' });
         // TEMPORARY TEST MODE -- Phantom only. Same sign-order experiment as the token-pay path:
         // Phantom's own docs recommend collecting non-primary signatures after the connected wallet
         // signs, so for Phantom we leave the seller's signature slot empty here and fill it in

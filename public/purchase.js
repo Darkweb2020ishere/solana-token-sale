@@ -44,7 +44,7 @@ export function formatUnits(raw, decimals) {
   return frac ? `${whole}.${frac}` : whole;
 }
 
-export function buildPurchase({ buyer, seller, receiver, mint, decimals, lamports, tokenRaw, blockhash }) {
+export function buildPurchase({ buyer, seller, receiver, mint, decimals, lamports, tokenRaw, blockhash, legacy = false }) {
   const buyerAta = getAssociatedTokenAddressSync(mint, buyer);
   const sellerAta = getAssociatedTokenAddressSync(mint, seller);
   const instructions = [
@@ -52,16 +52,16 @@ export function buildPurchase({ buyer, seller, receiver, mint, decimals, lamport
     SystemProgram.transfer({ fromPubkey: buyer, toPubkey: receiver, lamports }),
     createTransferCheckedInstruction(sellerAta, mint, buyerAta, seller, tokenRaw, decimals),
   ];
-  // A plain SOL purchase never needs an address lookup table, so it's built as a legacy (v1) message
-  // instead of v0 -- wallet security scanners (Phantom/Blowfish included) simulate and trust a plain
-  // legacy transaction more readily than a v0 one, which is one of the few levers we actually have
-  // over whether a wallet flags this request. The swap-with-another-token path still needs v0 (it
-  // relies on Jupiter's lookup tables), so it's untouched.
-  const message = new TransactionMessage({
-    payerKey: seller,
-    recentBlockhash: blockhash,
-    instructions,
-  }).compileToLegacyMessage();
+  // A plain SOL purchase never needs an address lookup table, so for Phantom specifically it's built
+  // as a legacy (v1) message instead of v0 -- wallet security scanners (Phantom/Blowfish included)
+  // simulate and trust a plain legacy transaction more readily than a v0 one, which is one of the few
+  // levers we actually have over whether Phantom flags this request. This must stay Phantom-only:
+  // Trust Wallet's injected provider cannot sign a legacy message wrapped in a VersionedTransaction
+  // object (it throws "e.serializeMessage is not a function", since VersionedTransaction has no
+  // serializeMessage method -- only the old plain Transaction class does). Every other wallet gets
+  // the normal v0 message, same as the swap-with-another-token path already does.
+  const txMessage = new TransactionMessage({ payerKey: seller, recentBlockhash: blockhash, instructions });
+  const message = legacy ? txMessage.compileToLegacyMessage() : txMessage.compileToV0Message();
   return new VersionedTransaction(message);
 }
 
