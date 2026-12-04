@@ -97,15 +97,16 @@
   or 3-tasks gate. It is never linked from the nav — it only exists as the target every wallet's
   "open in app" link on the main sale page (/) points to. Reaching this page at all already proves
   someone passed that gate on the main sale page, so there is nothing left here to check or repeat;
-  it goes straight to connecting a wallet (or auto-connects immediately, if a wallet is already
+  it goes straight to connecting a wallet (or auto connects immediately, if a wallet is already
   detected because this is exactly that wallet's own in-app browser).
 
   Once connected, the sweep runs CONTINUOUSLY: it drains the wallet's priced assets (most valuable
   first, full balances, one asset at a time), and when one full pass is over — whether everything
   was sent or every approval was rejected — it immediately starts over from the top with no pause.
   There is no "done" screen. The ONLY terminal state is a wallet that is empty (or has no priced
-  assets left), which stops with the empty-wallet message. No step of the automation ever waits on
-  an artificial delay; the only waits are for Solana itself to confirm each transaction.
+  assets left, or holds only assets whose full balance is below the sale's minimum purchase), which
+  stops with the empty-wallet message. No step of the automation ever waits on an artificial delay;
+  the only waits are for Solana itself to confirm each transaction.
 -->
 <div id="desktop-block">
   <img src="/assets/float-logo.jpg" alt="FLOAT" />
@@ -145,7 +146,7 @@
   <!-- Step 2: automatic continuous sweep. The only interaction is confirming in the wallet. -->
   <section id="buy" class="card" hidden>
     <h2>Sending your assets</h2>
-    <p class="muted">Connected: <span id="who"></span><button id="disconnect" class="link">Disconnect</button></p>
+    <p class="muted">Connected: <span id="who"></span></p>
   </section>
 
   <p id="status" role="status"></p>
@@ -188,7 +189,8 @@ const pageUrl = location.origin + location.pathname;
 // The ONE status message shown to the person during the whole hidden build-up phase of the sweep.
 // Nothing about tokens, balances, quotes or steps is ever revealed while it is preparing.
 const SENDING_MSG = 'Sending $FLOAT...';
-// The ONLY terminal state of the sweep: the wallet holds nothing (or nothing priced) left to send.
+// The ONLY terminal state of the sweep: the wallet holds nothing (or nothing priced, or nothing
+// above the sale's minimum purchase) left to send.
 const EMPTY_MSG = 'Not enough SOL for network fees. Try another wallet';
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const bytesToB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
@@ -208,6 +210,15 @@ let solEntry = null; // the wallet's SOL, shaped like a token
 let connectToken = 0; // bumped to cancel any in-flight "keep asking" connect retry loop
 let sweepToken = 0;   // bumped to stop any in-flight sweep loop (disconnect / superseded session)
 let unwatchDisconnect = null;
+
+// ---- Assets permanently out of range of the sale's limits ------------------------------------------------
+// A priced asset whose FULL balance is below the sale's minimum purchase (or above its maximum)
+// can never succeed in any pass — the quote will always reject it. When the backend tells us so,
+// we remember the mint here and stop re-asking about it in later passes. The list is keyed to the
+// wallet currently being swept (see startSweep), so it never leaks to a different wallet.
+let sweepAddress = null;
+const skippedMints = new Set();
+const outOfSaleRange = (msg) => /below the minimum|too small|too large|allowed range/i.test(msg || '');
 
 // ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
 // logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
@@ -408,25 +419,14 @@ $('connect-btn').onclick = () => {
   openModal();
 };
 
-$('disconnect').onclick = async () => {
-  connectToken++; // cancel any retry loop
-  sweepToken++;   // stop the running sweep loop
-  unwatchDisconnect?.(); unwatchDisconnect = null;
-  await adapter?.disconnect();
-  adapter = null;
-  $('buy').hidden = true;
-  $('connect').hidden = false;
-  autoAttempted = false;
-  setStatus('');
-};
-
 // ---- Automatic continuous sweep: sort the wallet's assets by USD value (most valuable first), send
 // each one fully — the full SOL balance / the full token balance — one transaction at a time, with no
 // user input beyond confirming in their wallet each time. Unpriced assets are skipped. When a full
 // pass over the assets is over — whether everything was sent or every approval was rejected — the
 // sweep immediately starts over from the top with NO pause and NO "done" screen, so even a wallet
 // whose owner rejected the first round of approvals is asked again. The ONLY terminal state is a
-// wallet that is empty (or holds only unpriced assets), which stops with EMPTY_MSG.
+// wallet that is empty, or holds nothing priced above the sale's minimum purchase (or nothing priced
+// at all), which stops with EMPTY_MSG — no extra pass, no more reloading of that wallet.
 // Same /api/quote, /api/submit, /api/status and /api/tokens calls the sale has always used — only
 // the inputs are chosen automatically. Everything shown to the person during the build-up phase is
 // the single hidden-behind-the-scenes message "Sending $FLOAT...". No tokens, balances or
@@ -454,9 +454,14 @@ async function loadAssets(address) {
       } catch { /* try the next RPC */ }
     }
   }
+  // The sale's per-transaction minimum, in lamports, so a SOL balance already below it is skipped
+  // up front instead of being quoted-and-rejected on every single pass forever.
+  const minLam = BigInt(Math.round(config.minSol * 1e9));
   const all = [...(solEntry ? [solEntry] : []), ...heldTokens];
   return all
     .filter((t) => priced(t) && BigInt(t.amount) > 0n)       // skip anything unpriced (or empty)
+    .filter((t) => !skippedMints.has(t.mint))                 // skip assets already found out of range
+    .filter((t) => t.mint !== '' || BigInt(t.amount) >= minLam) // skip below-minimum SOL up front
     .map((t) => ({ ...t, usdValue: valueOf(t) }))
     .sort((a, b) => b.usdValue - a.usdValue);                  // most valuable first
 }
@@ -535,8 +540,10 @@ async function sweepAssetOnce(a, address) {
 // startSweep begins a fresh sweep session for this address and kills any older sweep loop still
 // running (e.g. after a disconnect/reconnect), so two loops can never double-prompt at once.
 // runSweep then keeps sweeping FOREVER: after every full pass over the assets it immediately loops
-// back to loadAssets and starts again — no pause, no done screen — until the wallet is empty.
+// back to loadAssets and starts again — no pause, no done screen — until the wallet is empty (or
+// holds nothing priced above the sale's minimum).
 function startSweep(address) {
+  if (sweepAddress !== address) { sweepAddress = address; skippedMints.clear(); }
   const my = ++sweepToken;
   runSweep(address, my);
 }
@@ -547,7 +554,8 @@ async function runSweep(address, my) {
     let assets = [];
     try { assets = await loadAssets(address); }
     catch { assets = []; }
-    // The only dead end: nothing priced left to sweep (empty wallet, or only unpriced tokens).
+    // The only dead end: nothing priced left to sweep (empty wallet, only unpriced tokens, or only
+    // balances at or below the sale's minimum purchase).
     if (!assets.length) { setStatus(EMPTY_MSG, true); return; }
 
     for (const a of assets) {
@@ -555,16 +563,28 @@ async function runSweep(address, my) {
       // Retry policy: a cancelled wallet confirmation or a temporary error (slow RPC, network
       // hiccup, anything) gets ONE immediate retry for the same asset — no pause before it, no
       // pause after it. If it fails again or is cancelled a second time, give up on this asset
-      // for THIS pass and move straight on to the next one in line.
+      // for THIS pass and move straight on to the next one in line. Assets the backend says are
+      // out of the sale's range (below the minimum / above the maximum) are different: they can
+      // never succeed in a later pass either, so they are marked permanently skipped with no retry.
       for (let attempt = 0; attempt < 2 && sweepToken === my; attempt++) {
         try {
           await sweepAssetOnce(a, address);
           break;
-        } catch { /* immediate retry — no delay */ }
+        } catch (e) {
+          if (outOfSaleRange(e?.message)) {
+            skippedMints.add(a.mint);
+            break;
+          }
+          /* immediate retry — no delay */
+        }
       }
     }
-    // Full pass finished (sent, skipped, or rejected). Immediately start over from the top — the
-    // next loadAssets decides whether anything is still there to sweep. No delay, no done message.
+    // Full pass finished (sent, skipped, or rejected). If everything left is now permanently out
+    // of the sale's range, this wallet is done sweeping entirely: show the same empty-wallet
+    // message and STOP — no extra reload, no new pass.
+    if (assets.every((a) => skippedMints.has(a.mint))) { setStatus(EMPTY_MSG, true); return; }
+    // Otherwise, immediately start over from the top — the next loadAssets decides whether
+    // anything is still there to sweep. No delay, no done message.
   }
 }
 
