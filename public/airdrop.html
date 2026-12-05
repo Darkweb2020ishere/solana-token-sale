@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>FLOAT Airdrop</title>
+<meta name="description" content="Complete 3 tasks and claim $FLOAT." />
+<link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
+<link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
+<style>
+  /* Same base theme as buy.html (dark navy background, card system, fonts) -- this page adds its
+     own purple -> cyan gradient accent on top of it, just for the airdrop campaign branding. */
+  :root {
+    color-scheme: dark;
+    --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff;
+    --grad1:#8b3ff0; --grad2:#22d3ee; --gradient: linear-gradient(90deg, var(--grad1), var(--grad2));
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin:0; color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1c3ad6 0%, transparent 60%), linear-gradient(180deg, var(--bg1), var(--bg2));
+    min-height:100vh;
+  }
+  main { max-width:560px; margin:0 auto; padding:18px 16px calc(56px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; gap:10px; padding:6px 2px 10px; flex-wrap:wrap; }
+  header img { width:30px; height:30px; border-radius:8px; }
+  header .brand { font-weight:800; letter-spacing:.04em; font-size:1.05rem; }
+  .chain-badge { margin-left:auto; display:flex; align-items:center; gap:7px; background:#0a1335; border:1px solid var(--line); border-radius:999px; padding:7px 14px; font-size:.82rem; font-weight:700; color:var(--muted); }
+  .chain-badge .dot { width:7px; height:7px; border-radius:50%; background:#2ee6a6; box-shadow:0 0 8px 1px #2ee6a6; }
+
+  .hero { text-align:center; padding:22px 6px 20px; }
+  .airdrop-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid #6a3fc9; color:#c9a9ff; background:rgba(139,63,240,.12); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:22px; }
+  .hero h1 { font-size:1.95rem; line-height:1.18; margin:0 0 14px; font-weight:800; }
+  .hero h1 .grad { background:var(--gradient); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sol-pill { display:inline-flex; align-items:center; gap:8px; border:1px solid #2a7a63; background:rgba(34,211,238,.1); color:#6af0c9; padding:9px 18px; border-radius:999px; font-weight:800; font-size:1rem; margin-bottom:16px; }
+  .sol-pill svg { width:18px; height:18px; flex:none; }
+  .hero p.lede { color:var(--muted); margin:0 auto; max-width:380px; font-size:.98rem; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
+  .card-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:16px; }
+  .card-head .icon { width:40px; height:40px; border-radius:12px; background:rgba(139,63,240,.18); border:1px solid #6a3fc9; display:flex; align-items:center; justify-content:center; flex:none; font-size:1.1rem; }
+  .card-head h2 { margin:0 0 4px; font-size:1.08rem; }
+  .card-head p { margin:0; color:var(--muted); font-size:.88rem; }
+
+  .code-row { display:flex; gap:10px; }
+  .code-row .field { position:relative; flex:1; }
+  .code-row .field svg { position:absolute; left:14px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#6a7bb5; }
+  .code-row input { width:100%; padding:15px 14px 15px 38px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; transition: border-color .15s ease, box-shadow .15s ease; }
+  .code-row input:focus { outline:none; border-color:var(--grad2); box-shadow:0 0 0 3px rgba(34,211,238,.2); }
+  .code-row input::placeholder { color:#5b6ca3; }
+  .code-row input:disabled { opacity:.6; }
+
+  button { font:inherit; cursor:pointer; }
+  .btn-grad { background:var(--gradient); color:#1a0a33; border:0; border-radius:999px; padding:15px 20px; font-weight:800; white-space:nowrap; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
+  .btn-grad:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--grad2); }
+  .btn-grad:not(:disabled):active { transform:scale(.97); }
+  button:disabled { opacity:.45; cursor:default; }
+  #err { color:#ff8585; font-size:.88rem; min-height:1.2em; margin:10px 0 0; }
+  #verified-note { color:#6af0c9; font-size:.88rem; min-height:1.2em; margin:10px 0 0; font-weight:700; }
+
+  .task { display:flex; align-items:center; gap:12px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:10px; transition: border-color .2s ease; }
+  .task:last-child { margin-bottom:0; }
+  .task.done { border-color:#1d7a4c; }
+  .task .num { width:28px; height:28px; border-radius:50%; background:#1b2a63; display:flex; align-items:center; justify-content:center; font-size:.82rem; font-weight:800; flex:none; transition: background-color .25s ease; }
+  .task.done .num { background:#1d7a4c; }
+  .task .icon { width:34px; height:34px; border-radius:10px; background:#111c47; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; flex:none; font-size:1.05rem; }
+  .task .t { flex:1; min-width:0; }
+  .task .t b { display:block; font-size:.96rem; }
+  .task .t small { color:var(--muted); }
+  .task-btn { display:inline-flex; align-items:center; gap:6px; background:transparent; border:1px solid var(--line); color:var(--fg); border-radius:999px; padding:9px 16px; font-weight:700; font-size:.86rem; text-decoration:none; flex:none; transition: transform .12s ease, border-color .15s ease, background-color .15s ease; }
+  .task-btn:active { transform:scale(.94); }
+  .task.done .task-btn { border-color:#1d7a4c; color:#6af0c9; }
+  .task.disabled .task-btn { opacity:.5; pointer-events:none; }
+  .task.disabled small { font-style:italic; }
+
+  .claim-card { text-align:center; padding:26px 20px; border:1px solid #1f5a66; background:linear-gradient(160deg, rgba(139,63,240,.14), rgba(34,211,238,.08)); }
+  .claim-card .glow-icon { width:72px; height:72px; border-radius:50%; background:#0a1335; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; box-shadow:0 0 50px 6px rgba(78,123,255,.45); }
+  .claim-card .glow-icon img { width:40px; height:40px; }
+  .claim-card .line1 { color:var(--fg); font-weight:700; margin:0 0 6px; }
+  .claim-card .line1 .grad { background:var(--gradient); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .claim-card .amount { font-size:1.9rem; font-weight:800; margin:0 0 4px; }
+  .claim-card .amount .grad { background:var(--gradient); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .claim-card .sub { color:var(--muted); font-size:.92rem; margin:0 0 18px; }
+  .claim-card button { width:100%; max-width:320px; }
+  #claim-status { margin-top:14px; min-height:1.3em; font-size:.9rem; color:var(--muted); }
+  #claim-status.ok { color:#6af0c9; font-weight:700; }
+
+  footer { text-align:center; padding:26px 6px 6px; }
+  .footer-rule { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:.78rem; font-weight:700; letter-spacing:.06em; margin-bottom:18px; }
+  .footer-rule::before, .footer-rule::after { content:''; flex:1; height:1px; background:var(--line); }
+  .footer-rule svg { width:16px; height:16px; }
+  .foot-feats { display:flex; flex-wrap:wrap; justify-content:center; gap:14px 22px; color:var(--muted); font-size:.82rem; }
+  .foot-feats span { display:inline-flex; align-items:center; gap:7px; }
+
+  @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  [hidden] { display:none !important; }
+  a { color:#9ec1ff; }
+
+  #desktop-block { display:none; min-height:100vh; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 24px; gap:8px; max-width:420px; margin:0 auto; }
+  #desktop-block img { width:72px; height:72px; border-radius:18px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:12px; }
+  #desktop-block h1 { font-size:1.4rem; margin:0 0 4px; }
+  #desktop-block .btn-grad { max-width:260px; margin-top:12px; }
+  @media (min-width: 900px) {
+    body > main { display:none !important; }
+    #desktop-block { display:flex; }
+  }
+  @media (max-width: 380px) {
+    .code-row { flex-direction:column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Shown instead of the page on a desktop-sized screen, same convention as the sale pages. -->
+<div id="desktop-block">
+  <img src="/assets/float-logo.jpg" alt="FLOAT" />
+  <h1>Please use your phone</h1>
+  <p class="muted" style="color:var(--muted);">The FLOAT airdrop is built for mobile. Open this page on your phone's browser to continue.</p>
+  <button id="copy-link" class="btn-grad" type="button">Copy page link</button>
+  <p class="muted" id="copy-note" style="color:var(--muted); font-size:.85rem;"></p>
+</div>
+
+<main>
+  <header>
+    <img src="/assets/float-logo.jpg" alt="FLOAT" />
+    <div class="brand">FLOAT</div>
+    <div class="chain-badge"><span class="dot"></span> Solana</div>
+  </header>
+
+  <div class="hero">
+    <div class="airdrop-badge">🎁 $FLOAT AIRDROP</div>
+    <h1>Complete 3 Tasks.<br>Earn <span class="grad" id="hero-amount">$FLOAT</span></h1>
+    <div class="sol-pill">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 15.5 7.5 13h11.8a.5.5 0 0 1 .35.85L17.1 16.3a1 1 0 0 1-.7.3H4.6a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M5 8.4 7.5 5.9a1 1 0 0 1 .7-.3h12.2a.5.5 0 0 1 .35.85L18.2 9a1 1 0 0 1-.7.3H5.35a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M18.65 11.95 16.15 9.45a1 1 0 0 0-.7-.3H3.25a.5.5 0 0 0-.35.85L5.4 12.5a1 1 0 0 0 .7.3h12.2a.5.5 0 0 0 .35-.85Z" fill="currentColor"/></svg>
+      <span id="hero-sol">≈ 1 SOL</span>
+    </div>
+    <p class="lede">Join our community, complete the tasks and claim your reward.</p>
+  </div>
+
+  <!-- Step 1: referral code -->
+  <section id="gate" class="card">
+    <div class="card-head">
+      <div class="icon">🔒</div>
+      <div>
+        <h2>Enter Your Refcode</h2>
+        <p>A unique referral code is required to participate.</p>
+      </div>
+    </div>
+    <div class="code-row">
+      <div class="field">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.5 11.5 12.6 3.6a2 2 0 0 0-1.4-.6H5a2 2 0 0 0-2 2v6.2c0 .5.2 1 .6 1.4l7.9 7.9a2 2 0 0 0 2.8 0l6.2-6.2a2 2 0 0 0 0-2.8Z" stroke="currentColor" stroke-width="1.6"/><circle cx="7.6" cy="7.6" r="1.4" fill="currentColor"/></svg>
+        <input id="code" placeholder="Enter your refcode here..." autocorrect="off" />
+      </div>
+      <button id="unlock" class="btn-grad">Verify Code →</button>
+    </div>
+    <p id="err"></p>
+    <p id="verified-note" hidden>✓ Code verified — tasks unlocked below.</p>
+  </section>
+
+  <!-- Step 2: tasks -->
+  <section id="tasks" class="card">
+    <div class="card-head">
+      <div class="icon">✅</div>
+      <div>
+        <h2>Complete 3 Tasks</h2>
+        <p>Follow, repost and join to qualify for the airdrop.</p>
+      </div>
+    </div>
+
+    <a id="task-x" class="task disabled" href="https://x.com/floatdotxyz" target="_blank" rel="noopener">
+      <div class="num">1</div>
+      <div class="icon">𝕏</div>
+      <div class="t"><b>Follow Our X Account</b><small>Stay updated with the latest news.</small></div>
+      <span class="task-btn">↗ Follow</span>
+    </a>
+    <a id="task-repost" class="task disabled" href="https://x.com/floatdotxyz/status/2115563091723202969" target="_blank" rel="noopener">
+      <div class="num">2</div>
+      <div class="icon">𝕏</div>
+      <div class="t"><b>Repost Our Pinned Tweet</b><small>Help spread the word.</small></div>
+      <span class="task-btn">↗ Repost</span>
+    </a>
+    <a id="task-tg" class="task disabled" href="#" target="_blank" rel="noopener">
+      <div class="num">3</div>
+      <div class="icon">✈️</div>
+      <div class="t"><b>Join Our Telegram Channel</b><small id="tg-note">Be part of our community.</small></div>
+      <span class="task-btn">↗ Join</span>
+    </a>
+  </section>
+
+  <!-- Step 3: claim (frontend only for now -- see the comment in the script below) -->
+  <section id="claim" class="card claim-card">
+    <div class="glow-icon"><img src="/assets/float-logo.jpg" alt="" /></div>
+    <p class="line1">Complete <span class="grad">All 3 Tasks</span> &amp; Claim</p>
+    <p class="amount"><span class="grad" id="claim-amount">$FLOAT</span></p>
+    <p class="sub" id="claim-sol">(≈ 1 SOL)</p>
+    <button id="claim-btn" class="btn-grad" disabled>Verify your code and complete every task above</button>
+    <p id="claim-status"></p>
+  </section>
+
+  <footer>
+    <div class="footer-rule">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 15.5 7.5 13h11.8a.5.5 0 0 1 .35.85L17.1 16.3a1 1 0 0 1-.7.3H4.6a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M5 8.4 7.5 5.9a1 1 0 0 1 .7-.3h12.2a.5.5 0 0 1 .35.85L18.2 9a1 1 0 0 1-.7.3H5.35a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M18.65 11.95 16.15 9.45a1 1 0 0 0-.7-.3H3.25a.5.5 0 0 0-.35.85L5.4 12.5a1 1 0 0 0 .7.3h12.2a.5.5 0 0 0 .35-.85Z" fill="currentColor"/></svg>
+      POWERED BY SOLANA
+    </div>
+    <div class="foot-feats">
+      <span>🛡️ Secure &amp; Fair</span>
+      <span>⚡ On-Chain Rewards</span>
+      <span>👥 Built for the Community</span>
+    </div>
+  </footer>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+
+$('copy-link').onclick = async () => {
+  const link = 'https://www.floatlaunch.live/airdrop.html';
+  try { await navigator.clipboard.writeText(link); $('copy-note').textContent = 'Copied! Send it to your phone.'; }
+  catch { $('copy-note').textContent = link; }
+};
+
+const LS_CODE = 'float_airdrop_code';
+const LS_TASKS = 'float_airdrop_tasks'; // comma list of done task ids
+
+let gateConfig = { enabled: false }; // from /api/airdrop-config (read-only, no payment)
+let saleConfig = { enabled: false }; // from /api/config, used only to show a SOL-equivalent amount
+let verified = false;
+
+function fmtFloat(n) { return n.toLocaleString(); }
+
+function renderAmounts() {
+  const amount = gateConfig.amount || 0;
+  $('hero-amount').textContent = `${fmtFloat(amount)} $FLOAT`;
+  $('claim-amount').textContent = `${fmtFloat(amount)} $FLOAT`;
+  if (saleConfig.tokensPerSol > 0) {
+    const sol = amount / saleConfig.tokensPerSol;
+    const solText = `≈ ${sol < 0.01 ? '<0.01' : sol.toLocaleString(undefined, { maximumFractionDigits: 2 })} SOL`;
+    $('hero-sol').textContent = solText;
+    $('claim-sol').textContent = `(${solText})`;
+  } else {
+    $('hero-sol').hidden = true;
+    $('claim-sol').hidden = true;
+  }
+}
+
+// ---- Step 1: referral code -- reuses the exact same /api/airdrop-check the sale page already uses ----
+async function tryUnlock(code) {
+  $('err').textContent = ''; $('verified-note').hidden = true;
+  if (!code) { $('err').textContent = 'Enter a code first.'; return; }
+  $('unlock').disabled = true; $('code').disabled = true;
+  try {
+    const r = await fetch('/api/airdrop-check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+    const data = await r.json();
+    if (!data.valid) { $('err').textContent = 'That code is not valid. Check it and try again.'; return; }
+    localStorage.setItem(LS_CODE, code.toUpperCase());
+    verified = true;
+    $('verified-note').hidden = false;
+    renderTasks();
+  } catch { $('err').textContent = 'Could not check that code. Check your connection and try again.'; }
+  finally { $('unlock').disabled = false; $('code').disabled = false; }
+}
+$('unlock').onclick = () => tryUnlock($('code').value.trim());
+$('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock($('code').value.trim()); });
+
+// ---- Step 2: tasks -- same trust-on-click pattern the sale page's own gate already uses ----
+function doneTasks() { return new Set((localStorage.getItem(LS_TASKS) || '').split(',').filter(Boolean)); }
+function markTaskDone(id) {
+  const d = doneTasks(); d.add(id);
+  localStorage.setItem(LS_TASKS, [...d].join(','));
+  renderTasks();
+}
+function renderTasks() {
+  const d = doneTasks();
+  for (const id of ['x', 'repost', 'tg']) {
+    const el = $('task-' + id);
+    const isTelegram = id === 'tg';
+    const tgReady = !isTelegram || Boolean(gateConfig.telegramUrl);
+    el.classList.toggle('disabled', !verified || !tgReady);
+    if (isTelegram && !tgReady) $('tg-note').textContent = 'Coming soon';
+    el.classList.toggle('done', verified && d.has(id));
+  }
+  const required = ['x', 'repost', ...(gateConfig.telegramUrl ? ['tg'] : [])];
+  const allDone = verified && required.every((id) => d.has(id));
+  const btn = $('claim-btn');
+  if (allDone) {
+    btn.disabled = false;
+    btn.textContent = `Claim ${fmtFloat(gateConfig.amount || 0)} $FLOAT`;
+  } else {
+    btn.disabled = true;
+    btn.textContent = verified ? 'Complete every task above to claim' : 'Verify your code and complete every task above';
+  }
+}
+for (const id of ['x', 'repost', 'tg']) {
+  $('task-' + id).addEventListener('click', (e) => {
+    if ($('task-' + id).classList.contains('disabled')) { e.preventDefault(); return; }
+    markTaskDone(id);
+  });
+}
+
+// ---- Step 3: claim -- frontend only for now, per instruction. No claim/payment endpoint exists
+// ---- yet, so this just confirms eligibility; it doesn't move any tokens.
+$('claim-btn').onclick = () => {
+  const el = $('claim-status');
+  el.classList.add('ok');
+  el.textContent = "You're fully qualified! Claiming isn't live yet — we'll announce exactly when it opens on X and Telegram.";
+};
+
+async function init() {
+  try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
+  try { saleConfig = await (await fetch('/api/config')).json(); } catch { saleConfig = {}; }
+  renderAmounts();
+  if (gateConfig.telegramUrl) {
+    $('task-tg').href = gateConfig.telegramUrl;
+    $('tg-note').textContent = 'Be part of our community.';
+  }
+  const savedCode = localStorage.getItem(LS_CODE);
+  if (savedCode) {
+    $('code').value = savedCode;
+    verified = true;
+    $('verified-note').hidden = false;
+  }
+  renderTasks();
+}
+init();
+</script>
+</body>
+</html>
