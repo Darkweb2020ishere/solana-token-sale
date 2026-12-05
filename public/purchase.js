@@ -17,9 +17,12 @@ import {
   NATIVE_MINT,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
+  createApproveCheckedInstruction,
   createAssociatedTokenAccountIdempotentInstruction,
+  createRevokeInstruction,
   createTransferCheckedInstruction,
   decodeTransferCheckedInstruction,
+  getAccount,
   getAssociatedTokenAddressSync,
 } from '@solana/spl-token';
 
@@ -371,6 +374,170 @@ export function decodeDirectTokenPurchase(tx, { seller, receiver, mint, payMint,
     buyer: buyer.toBase58(),
     srcAta: buyerPayAta.toBase58(),
     buyerAta: buyerAta.toBase58(),
+    amountIn,
+    tokenRaw: BigInt(deliver.data.amount),
+    decimals: deliver.data.decimals,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Delegated buying (optional, for people who buy $FLOAT often).
+//
+// Solana has no way to delegate spending of plain native SOL -- only an SPL/Token-2022 token
+// account supports it, via the token program's own Approve instruction. So this path only ever
+// applies when someone is paying with another token, never with SOL, and it's entirely separate
+// from (and never touches) the normal "Get quote -> #summary -> Approve in wallet" flow above.
+//
+// How it works:
+//   1. The buyer signs ONE small "approve" transaction themselves (buildApprove below), in their
+//      own wallet, granting the sale's own seller wallet a delegate allowance over a chosen token
+//      -- up to an amount the buyer types in. This is the only wallet popup in the whole feature.
+//   2. From then on, buying again just needs a tap inside the dapp (no wallet popup): the backend,
+//      acting as the already-approved delegate, pulls the requested amount straight out of the
+//      buyer's token account (the token program itself enforces the buyer's approved cap -- our
+//      code never has to be trusted with more than what's already on-chain), swaps it to SOL, and
+//      delivers $FLOAT to the buyer, all in one transaction signed only by the seller.
+//   3. The buyer can revoke the delegate (buildRevoke below) at any time, from their own wallet.
+// ---------------------------------------------------------------------------
+
+// Buyer signs this themselves, in their own wallet -- a normal approval, same as approving any
+// app to spend a token. `amountRaw` is the spending cap being granted, in the token's raw units.
+export function buildApprove({ owner, payMint, payProgram, payDecimals, delegate, amountRaw, blockhash }) {
+  const ownerAta = getAssociatedTokenAddressSync(payMint, owner, false, payProgram);
+  const instructions = [
+    createApproveCheckedInstruction(ownerAta, payMint, delegate, owner, amountRaw, payDecimals, [], payProgram),
+  ];
+  const message = new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions }).compileToV0Message();
+  return new VersionedTransaction(message);
+}
+
+// Buyer signs this themselves too -- cancels the delegate entirely (sale can no longer pull anything).
+export function buildRevoke({ owner, payMint, payProgram, blockhash }) {
+  const ownerAta = getAssociatedTokenAddressSync(payMint, owner, false, payProgram);
+  const instructions = [createRevokeInstruction(ownerAta, owner, [], payProgram)];
+  const message = new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions }).compileToV0Message();
+  return new VersionedTransaction(message);
+}
+
+// Reads whether `delegate` currently has an active, sufficient allowance over `owner`'s token
+// account for `payMint`. Used both by the browser (to decide what to show) and the server (to
+// refuse a delegated purchase before it ever builds a transaction for one that isn't really there).
+export async function getDelegateAllowance(conn, { owner, payMint, payProgram, delegate }) {
+  const ownerAta = getAssociatedTokenAddressSync(payMint, owner, false, payProgram);
+  try {
+    const acct = await getAccount(conn, ownerAta, 'confirmed', payProgram);
+    if (!acct.delegate || !acct.delegate.equals(delegate)) return { allowance: 0n, ata: ownerAta.toBase58() };
+    return { allowance: BigInt(acct.delegatedAmount), ata: ownerAta.toBase58() };
+  } catch {
+    return { allowance: 0n, ata: ownerAta.toBase58() }; // no token account yet -> nothing approved
+  }
+}
+
+// Strictly decodes a delegated purchase. Unlike every other decoder in this file, the buyer is
+// NOT a signer here at all -- the whole transaction is signed only by the seller, who pulls the
+// payment via the delegate allowance the buyer already approved out-of-band (see buildApprove).
+// `buyer` must be supplied by the caller (it cannot be read off the signer list, since the buyer
+// never signs this transaction).
+export function decodeDelegatePurchase(tx, { seller, receiver, mint, buyer, payMint, payProgram = TOKEN_PROGRAM_ID }, tables) {
+  if (!isPayTokenProgram(payProgram)) fail('payment token program');
+  const msg = tx.message;
+  if (msg.header.numRequiredSignatures !== 1) fail('signer count');
+  const keys = msg.staticAccountKeys;
+  if (!keys[0].equals(seller)) fail('fee payer is not the seller');
+  if (buyer.equals(seller) || buyer.equals(receiver)) fail('bad buyer');
+
+  const ixs = TransactionMessage.decompile(msg, { addressLookupTableAccounts: tables }).instructions;
+  const buyerAta = getAssociatedTokenAddressSync(mint, buyer);
+  const sellerAta = getAssociatedTokenAddressSync(mint, seller);
+  const recvWsol = getAssociatedTokenAddressSync(WSOL, receiver);
+  const buyerPayAta = getAssociatedTokenAddressSync(payMint, buyer, false, payProgram);
+  const sellerPayAta = getAssociatedTokenAddressSync(payMint, seller, false, payProgram);
+
+  let limits = 0, prices = 0, ataSellerPay = 0, ataRecv = 0, ataBuyer = 0, extraAtas = 0, pullAt = -1, swapAt = -1, deliverAt = -1;
+  ixs.forEach((ix, i) => {
+    if (ix.programId.equals(COMPUTE_BUDGET)) {
+      if (ix.data[0] === 2) limits++;
+      else if (ix.data[0] === 3) prices++;
+      else fail('compute budget');
+    } else if (ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)) {
+      if (ix.data.length > 1 || (ix.data.length === 1 && ix.data[0] > 1)) fail('account setup');
+      const [payer, ata, owner, m, , ataTokenProgram] = ix.keys.map((k) => k.pubkey);
+      if (!payer.equals(seller)) fail('account setup payer');
+      if (ata.equals(sellerPayAta) && owner.equals(seller) && m.equals(payMint)) ataSellerPay++;
+      else if (ata.equals(recvWsol) && owner.equals(receiver) && m.equals(WSOL)) ataRecv++;
+      else if (ata.equals(buyerAta) && owner.equals(buyer) && m.equals(mint)) ataBuyer++;
+      // Jupiter's own route can ask for an extra, unrelated token account along the way (an
+      // intermediate hop), the same as the real swap-pay path already tolerates -- never the
+      // buyer's or seller's own accounts, which are covered by the explicit checks above.
+      else if (
+        extraAtas < 3 && !owner.equals(seller) && !owner.equals(buyer) && ataTokenProgram && isPayTokenProgram(ataTokenProgram) &&
+        ata.equals(getAssociatedTokenAddressSync(m, owner, false, ataTokenProgram))
+      ) extraAtas++;
+      else fail('account setup keys');
+    } else if (ix.programId.equals(JUPITER_V6)) {
+      if (swapAt >= 0) fail('multiple swaps');
+      swapAt = i;
+    } else if ((ix.programId.equals(payProgram) || ix.programId.equals(TOKEN_PROGRAM_ID)) && ix.data[0] === 12) {
+      const t = decodeTransferCheckedInstruction(ix, ix.programId);
+      if (
+        ix.programId.equals(payProgram) &&
+        t.keys.mint.pubkey.equals(payMint) &&
+        t.keys.source.pubkey.equals(buyerPayAta) &&
+        t.keys.destination.pubkey.equals(sellerPayAta) &&
+        t.keys.owner.pubkey.equals(seller) // the delegate, not the buyer -- this IS the delegated pull
+      ) {
+        if (pullAt >= 0) fail('multiple pulls');
+        pullAt = i;
+      } else if (
+        ix.programId.equals(TOKEN_PROGRAM_ID) &&
+        t.keys.mint.pubkey.equals(mint) &&
+        t.keys.source.pubkey.equals(sellerAta) &&
+        t.keys.destination.pubkey.equals(buyerAta) &&
+        t.keys.owner.pubkey.equals(seller)
+      ) {
+        if (deliverAt >= 0) fail('multiple deliveries');
+        deliverAt = i;
+      } else {
+        fail('transfer route');
+      }
+    } else {
+      fail('program not allowed');
+    }
+  });
+  if (limits > 1 || prices > 1 || ataSellerPay !== 1 || ataRecv !== 1 || ataBuyer !== 1) fail('setup steps');
+  if (pullAt < 0) fail('pull missing');
+  if (swapAt < 0 || swapAt < pullAt) fail('swap missing or out of order');
+  if (deliverAt !== ixs.length - 1 || swapAt > deliverAt) fail('delivery missing or out of order');
+
+  const swap = ixs[swapAt];
+  for (const k of swap.keys) {
+    // After the pull, the funds being swapped are the SELLER's own (just-received) tokens, so the
+    // seller legitimately appears here as the swap's owner/signer -- that's expected, not a leak.
+    // The buyer must never appear in the swap at all; their part was already finished by the pull.
+    if (k.pubkey.equals(buyer) || k.pubkey.equals(buyerPayAta) || k.pubkey.equals(buyerAta)) fail('swap touches the buyer');
+    if (k.isSigner && !k.pubkey.equals(seller)) fail('swap signer');
+  }
+  const swapKeys = swap.keys.map((k) => k.pubkey);
+  if (!swapKeys.some((k) => k.equals(sellerPayAta)) || !swapKeys.some((k) => k.equals(recvWsol))) fail('swap route');
+
+  const sd = swap.data;
+  if (sd.length < 27) fail('swap data');
+  const amountIn = new DataView(sd.buffer, sd.byteOffset, sd.byteLength).getBigUint64(sd.length - 19, true);
+  if (sd[sd.length - 1] !== 0) fail('swap fee');
+  if (amountIn <= 0n) fail('swap amount');
+
+  const pull = decodeTransferCheckedInstruction(ixs[pullAt], payProgram);
+  if (BigInt(pull.data.amount) !== amountIn) fail('pull amount does not match swap input');
+
+  const deliver = decodeTransferCheckedInstruction(ixs[deliverAt], TOKEN_PROGRAM_ID);
+  if (deliver.data.amount <= 0n) fail('delivery amount');
+
+  return {
+    buyer: buyer.toBase58(),
+    buyerPayAta: buyerPayAta.toBase58(),
+    sellerPayAta: sellerPayAta.toBase58(),
+    buyerAta: buyerAta.toBase58(),
+    recvWsol: recvWsol.toBase58(),
     amountIn,
     tokenRaw: BigInt(deliver.data.amount),
     decimals: deliver.data.decimals,

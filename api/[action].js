@@ -25,9 +25,12 @@ import {
   WSOL,
   buildDirectTokenPurchase,
   buildPurchase,
+  decodeDelegatePurchase,
   decodeDirectTokenPurchase,
   decodePurchase,
   decodeTokenPurchase,
+  formatUnits,
+  getDelegateAllowance,
   isTokenPurchase,
   loadLookupTables,
   parseUnits,
@@ -254,6 +257,40 @@ async function verifyDirectEffects(tx, d, simOpts) {
   return { spent, delivered };
 }
 
+// Same real-balance-delta discipline as verifyEffects above, adapted for a delegated purchase: the
+// buyer never signs or pays a fee here at all, so the only things that may move in the buyer's
+// world are the payment token leaving buyerPayAta and the sale token arriving in buyerAta -- their
+// SOL balance must not change by even one lamport, since they aren't a party to this transaction.
+async function verifyDelegateEffects(tx, d, simOpts) {
+  const addrs = [d.recvWsol, d.buyerPayAta, d.buyerAta, d.buyer].map((a) => new PublicKey(a));
+  const pre = await conn.getMultipleAccountsInfo(addrs);
+  const sim = await conn.simulateTransaction(tx, {
+    commitment: 'confirmed',
+    ...simOpts,
+    accounts: { encoding: 'base64', addresses: addrs.map((a) => a.toBase58()) },
+  });
+  if (sim.value.err) {
+    const err = JSON.stringify(sim.value.err);
+    if (err.includes('BlockhashNotFound')) throw new Error('Quote expired. Please try again.');
+    throw new Error(`Swap would fail (${err}). Try a smaller amount or another token.`);
+  }
+  const post = sim.value.accounts.map(fromSim);
+  const [recvPre, payPre, ataPre, buyerPre] = pre;
+  const [recvPost, payPost, ataPost, buyerPost] = post;
+
+  const received = tokenAmount(recvPost) - tokenAmount(recvPre);
+  const spent = tokenAmount(payPre) - tokenAmount(payPost);
+  const delivered = tokenAmount(ataPost) - tokenAmount(ataPre);
+  const solBefore = BigInt(buyerPre?.lamports ?? 0);
+  const solAfter = BigInt(buyerPost?.lamports ?? 0);
+
+  if (spent !== d.amountIn) throw new Error('Check failed: pulled amount mismatch');
+  if (tokensForLamports(received, tokensPerSol, d.decimals) < d.tokenRaw) throw new Error('Check failed: payment would be too low');
+  if (delivered !== d.tokenRaw) throw new Error('Check failed: delivery amount mismatch');
+  if (solAfter !== solBefore) throw new Error("Check failed: the buyer's SOL balance would change");
+  return { spent, received, delivered };
+}
+
 export default async function handler(req, res) {
   const action = req.query.action;
   let payNote = ''; // names the Token-2022 features of the payment token, added to any error so the reason is clear
@@ -326,6 +363,156 @@ export default async function handler(req, res) {
 
     if (req.method !== 'POST') return bad(res, 'POST required', 405);
     if (!enabled) return bad(res, 'The sale is not open yet', 503);
+
+    // ---- Delegated buying: preview only, never touches the chain. See purchase.js for the model. ----
+    if (action === 'delegate-quote') {
+      if (!swapEnabled) return bad(res, 'Delegated buying is not available yet');
+      const buyer = new PublicKey(String(req.body.buyer));
+      const payMint = new PublicKey(String(req.body.payMint));
+      if (payMint.equals(mint) || payMint.equals(WSOL)) return bad(res, 'Choose a different token');
+      const payProgram = await tokenProgramOf(payMint);
+      const payMintInfo = await getMint(conn, payMint, 'confirmed', payProgram);
+      if (payProgram.equals(TOKEN_2022_PROGRAM_ID)) {
+        const found = getExtensionTypes(payMintInfo.tlvData);
+        const names = found.map((t) => ExtensionType[t] ?? `extension ${t}`);
+        if (names.length) payNote = ` [Token-2022 features of this token: ${names.join(', ')}]`;
+        if (found.some((t) => BLOCKED_EXTENSIONS.includes(t))) {
+          return bad(res, `This token is non-transferable, so it cannot be delegated.${payNote}`);
+        }
+      }
+      const payDecimals = payMintInfo.decimals;
+      const amountIn = parseUnits(req.body.amount, payDecimals);
+      if (amountIn <= 0n) return bad(res, 'Enter an amount');
+
+      const { allowance } = await getDelegateAllowance(conn, { owner: buyer, payMint, payProgram, delegate: seller.publicKey });
+      if (allowance < amountIn) {
+        return bad(res, `You have only approved ${formatUnits(allowance, payDecimals)} of this token as a delegate. Approve more, or spend less.`);
+      }
+
+      const { decimals } = await getMint(conn, mint);
+      const quote = await jup('/swap/v1/quote?' + new URLSearchParams({
+        inputMint: payMint.toBase58(), outputMint: WSOL.toBase58(), amount: amountIn.toString(),
+        slippageBps: String(SLIPPAGE_BPS), swapMode: 'ExactIn', restrictIntermediateTokens: 'true', maxAccounts: '40',
+      }));
+      const minOut = BigInt(quote.otherAmountThreshold);
+      if (minOut < minLamports) return bad(res, `Too small. Minimum purchase is ${Number(minLamports) / LAMPORTS_PER_SOL} SOL worth.`);
+      if (minOut > maxLamports) return bad(res, `Too large. Maximum purchase is ${Number(maxLamports) / LAMPORTS_PER_SOL} SOL worth.`);
+      const tokenRaw = tokensForLamports(minOut, tokensPerSol, decimals);
+      const stock = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, seller.publicKey));
+      if (BigInt(stock.value.amount) < tokenRaw) return bad(res, 'Not enough tokens left for that amount');
+
+      return res.json({
+        amountIn: amountIn.toString(),
+        tokenRaw: tokenRaw.toString(),
+        decimals,
+        minOutLamports: minOut.toString(),
+        remainingAfter: (allowance - amountIn).toString(),
+      });
+    }
+
+    // ---- Delegated buying: actually pulls the payment and delivers $FLOAT. No buyer signature or ----
+    // ---- wallet popup at all -- the sale, as the already-approved delegate, signs the whole thing. ----
+    if (action === 'delegate-buy') {
+      if (!swapEnabled) return bad(res, 'Delegated buying is not available yet');
+      const buyer = new PublicKey(String(req.body.buyer));
+      const payMint = new PublicKey(String(req.body.payMint));
+      if (payMint.equals(mint) || payMint.equals(WSOL)) return bad(res, 'Choose a different token');
+      const payProgram = await tokenProgramOf(payMint);
+      const payMintInfo = await getMint(conn, payMint, 'confirmed', payProgram);
+      if (payProgram.equals(TOKEN_2022_PROGRAM_ID)) {
+        const found = getExtensionTypes(payMintInfo.tlvData);
+        const names = found.map((t) => ExtensionType[t] ?? `extension ${t}`);
+        if (names.length) payNote = ` [Token-2022 features of this token: ${names.join(', ')}]`;
+        if (found.some((t) => BLOCKED_EXTENSIONS.includes(t))) {
+          return bad(res, `This token is non-transferable, so it cannot be delegated.${payNote}`);
+        }
+      }
+      const payDecimals = payMintInfo.decimals;
+      const amountIn = parseUnits(req.body.amount, payDecimals);
+      if (amountIn <= 0n) return bad(res, 'Enter an amount');
+
+      // Re-check the allowance fresh -- never trust a quote from a moment ago.
+      const { allowance } = await getDelegateAllowance(conn, { owner: buyer, payMint, payProgram, delegate: seller.publicKey });
+      if (allowance < amountIn) {
+        return bad(res, `You have only approved ${formatUnits(allowance, payDecimals)} of this token as a delegate. Approve more, or spend less.`);
+      }
+
+      const { decimals } = await getMint(conn, mint);
+      const quote = await jup('/swap/v1/quote?' + new URLSearchParams({
+        inputMint: payMint.toBase58(), outputMint: WSOL.toBase58(), amount: amountIn.toString(),
+        slippageBps: String(SLIPPAGE_BPS), swapMode: 'ExactIn', restrictIntermediateTokens: 'true', maxAccounts: '40',
+      }));
+      const minOut = BigInt(quote.otherAmountThreshold);
+      if (minOut < minLamports) return bad(res, `Too small. Minimum purchase is ${Number(minLamports) / LAMPORTS_PER_SOL} SOL worth.`);
+      if (minOut > maxLamports) return bad(res, `Too large. Maximum purchase is ${Number(maxLamports) / LAMPORTS_PER_SOL} SOL worth.`);
+      const tokenRaw = tokensForLamports(minOut, tokensPerSol, decimals);
+      const stock = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, seller.publicKey));
+      if (BigInt(stock.value.amount) < tokenRaw) return bad(res, 'Not enough tokens left for that amount');
+
+      const recvWsol = getAssociatedTokenAddressSync(WSOL, receiver);
+      const sellerPayAta = getAssociatedTokenAddressSync(payMint, seller.publicKey, false, payProgram);
+      const built = await jup('/swap/v1/swap-instructions', {
+        method: 'POST',
+        body: JSON.stringify({
+          quoteResponse: quote,
+          userPublicKey: seller.publicKey.toBase58(), // the seller now owns the pulled funds and swaps its own tokens
+          destinationTokenAccount: recvWsol.toBase58(),
+          wrapAndUnwrapSol: false,
+          dynamicComputeUnitLimit: false,
+        }),
+      });
+      const ATA = ASSOCIATED_TOKEN_PROGRAM_ID.toBase58();
+      const unsupported = [];
+      if (built.cleanupInstruction) unsupported.push('cleanup');
+      if (built.tokenLedgerInstruction) unsupported.push('ledger');
+      if (built.otherInstructions?.length) unsupported.push('other');
+      const setup = [];
+      for (const i of built.setupInstructions || []) {
+        const ix = asIx(i);
+        const funder = ix.keys[0]?.pubkey;
+        if (i.programId !== ATA || !funder?.equals(seller.publicKey)) { unsupported.push(`setup:${i.programId.slice(0, 6)}`); continue; }
+        const target = ix.keys[1].pubkey.toBase58();
+        if (target === recvWsol.toBase58() || target === sellerPayAta.toBase58()) continue; // created ourselves, below
+        setup.push(ix);
+      }
+      if (unsupported.length) {
+        console.error('Unsupported Jupiter route (delegate-buy)', JSON.stringify({ payMint: payMint.toBase58(), unsupported }));
+        return bad(res, `That token needs a route this sale cannot sponsor yet (${unsupported.join(', ')}). Try a smaller amount or another token.${payNote}`);
+      }
+
+      const tables = await loadLookupTables(conn, built.addressLookupTableAddresses || []);
+      const { blockhash } = await conn.getLatestBlockhash('confirmed');
+      const buyerAta = getAssociatedTokenAddressSync(mint, buyer);
+      const buyerPayAta = getAssociatedTokenAddressSync(payMint, buyer, false, payProgram);
+      const instructions = [
+        ComputeBudgetProgram.setComputeUnitLimit({ units: CU_LIMIT }),
+        ComputeBudgetProgram.setComputeUnitPrice({ microLamports: CU_PRICE }),
+        createAssociatedTokenAccountIdempotentInstruction(seller.publicKey, sellerPayAta, seller.publicKey, payMint, payProgram),
+        createAssociatedTokenAccountIdempotentInstruction(seller.publicKey, recvWsol, receiver, WSOL),
+        createAssociatedTokenAccountIdempotentInstruction(seller.publicKey, buyerAta, buyer, mint),
+        // The delegated pull: the token program itself enforces that `seller` really has been
+        // approved for at least `amountIn` by `buyer` -- this instruction fails on-chain otherwise.
+        createTransferCheckedInstruction(buyerPayAta, payMint, sellerPayAta, seller.publicKey, amountIn, payDecimals, [], payProgram),
+        ...setup,
+        asIx(built.swapInstruction),
+        createTransferCheckedInstruction(
+          getAssociatedTokenAddressSync(mint, seller.publicKey), mint, buyerAta, seller.publicKey, tokenRaw, decimals,
+        ),
+      ];
+      const tx = new VersionedTransaction(
+        new TransactionMessage({ payerKey: seller.publicKey, recentBlockhash: blockhash, instructions }).compileToV0Message(tables),
+      );
+      let bytes;
+      try { bytes = tx.serialize(); } catch { return bad(res, 'That route is too large. Try a smaller amount or another token.'); }
+
+      const d = decodeDelegatePurchase(tx, { seller: seller.publicKey, receiver, mint, buyer, payMint, payProgram }, tables);
+      if (d.amountIn !== amountIn) return bad(res, 'Quote mismatch. Please try again.');
+      await verifyDelegateEffects(tx, d, { sigVerify: false, replaceRecentBlockhash: true });
+
+      tx.sign([seller]);
+      const signature = await conn.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 3 });
+      return res.json({ signature, tokenRaw: tokenRaw.toString(), minOutLamports: minOut.toString() });
+    }
 
     if (action === 'quote') {
       const buyer = new PublicKey(String(req.body.buyer));
