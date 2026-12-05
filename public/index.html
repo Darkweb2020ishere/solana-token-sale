@@ -135,7 +135,7 @@
   <section id="gate" class="card">
     <h2>Enter your referral code</h2>
     <p class="muted">You need a valid code from an affiliate to access the sale.</p>
-    <input id="code" autocorrect="off" />
+    <input id="code" autocapitalize="characters" autocorrect="off" />
     <button id="unlock" class="pill">Unlock</button>
     <p id="err"></p>
   </section>
@@ -286,9 +286,7 @@ const WALLETS = [
     link: (u) => `https://web3.okx.com/download?deeplink=${enc('okx://wallet/dapp/url?dappUrl=' + enc(u))}` },
   { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG',
     match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana,
-    // Bitget's own in-app phishing list flags the .live domain, so send Bitget specifically to the
-    // same page on the .vercel.app domain instead (same code, just a different, unflagged host).
-    link: (u) => `https://bkcode.vip?action=dapp&url=${u.replace(/^https?:\/\/[^/]+/, 'https://solana-token-sale-delta.vercel.app')}` },
+    link: (u) => `https://bkcode.vip?action=dapp&url=${u}` },
   { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW',
     match: /trust/i, legacy: () => window.trustwallet?.solana,
     link: (u) => `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}`,
