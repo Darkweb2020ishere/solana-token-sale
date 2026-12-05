@@ -156,46 +156,6 @@
       <p class="muted" id="s-note">Both transfers happen in one transaction. If either fails, nothing moves.</p>
       <button id="sign" class="pill">Approve in wallet</button>
     </div>
-
-    <!-- Entirely optional, off to the side: buying $FLOAT often normally means a fresh wallet
-         approval every single time. This lets someone approve a spending cap on one token ONCE,
-         then buy again with just a tap here -- no wallet popup -- until that cap runs out. It
-         never touches payMint/sol/quote/summary/sign above; ignoring this button changes nothing
-         about the normal flow. Only possible for an SPL/Token-2022 payment (Solana has no way to
-         delegate plain SOL), so it's hidden entirely when paying with other tokens isn't available. -->
-    <button id="delegate-toggle" class="link" type="button" hidden>⚡ Buy $FLOAT often? Use a delegate →</button>
-  </section>
-
-  <!-- Delegated buying -- isolated, optional, side panel. See the comment above. -->
-  <section id="delegate" class="card" hidden>
-    <h2>Delegated buying</h2>
-    <p class="muted">Approve a spending cap on one of your tokens once. After that, buying again just needs a tap here — no wallet popup — until the cap runs out. Revoke anytime.</p>
-    <label for="d-pay">Token to delegate</label>
-    <select id="d-pay"></select>
-    <p class="muted" id="d-status">Checking…</p>
-
-    <div id="d-approve-area">
-      <label for="d-amount">Amount to approve</label>
-      <input id="d-amount" inputmode="decimal" placeholder="e.g. 100" autocomplete="off" />
-      <button id="d-approve" class="pill">Approve delegate</button>
-    </div>
-    <button id="d-revoke" class="pill outline" hidden>Revoke delegate</button>
-
-    <div id="d-buy-area" hidden>
-      <label for="d-spend">Amount to spend now</label>
-      <input id="d-spend" inputmode="decimal" placeholder="e.g. 10" autocomplete="off" />
-      <button id="d-quote" class="pill">Preview purchase</button>
-      <div id="d-summary" hidden>
-        <dl>
-          <dt>You'll spend</dt><dd id="d-s-pay"></dd>
-          <dt>You'll receive</dt><dd id="d-s-get"></dd>
-          <dt>Still approved after</dt><dd id="d-s-left"></dd>
-        </dl>
-        <p class="muted">No wallet popup — the sale pulls this using the delegate approval above.</p>
-        <button id="d-confirm" class="pill">Confirm &amp; buy</button>
-      </div>
-    </div>
-    <p id="d-msg" role="status" class="muted"></p>
   </section>
 
   <!-- Done -->
@@ -237,10 +197,7 @@
 <script type="module">
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getWallets } from '@wallet-standard/app';
-import {
-  buildApprove, buildRevoke, decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase,
-  formatUnits, getDelegateAllowance, loadLookupTables, parseUnits, pk, tableKeys,
-} from './purchase.js';
+import { decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
 
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
@@ -412,7 +369,6 @@ function handleDropped(def) {
   $('summary').hidden = true;
   $('buy').hidden = true;
   $('connect').hidden = false;
-  resetDelegatePanel();
   setStatus('Your wallet disconnected. Asking it to reconnect…', true);
   connectWallet(def, setStatus);
 }
@@ -473,7 +429,6 @@ $('disconnect').onclick = async () => {
   await adapter?.disconnect();
   adapter = pendingTx = null;
   $('buy').hidden = true; $('summary').hidden = true; $('connect').hidden = false;
-  resetDelegatePanel();
   autoAttempted = false;
   setStatus('');
   maybeAutoConnect(); // don't leave the page disconnected — ask again right away
@@ -514,7 +469,6 @@ async function loadTokens(address) {
     }
     updateLabel();
   } catch { sel.replaceChildren(new Option('SOL', '')); updateLabel(); /* SOL only */ }
-  refreshDelegateToggle();
 }
 
 function updateLabel() {
@@ -525,177 +479,6 @@ function updateLabel() {
   $('summary').hidden = true; pendingTx = null;
 }
 $('pay').onchange = updateLabel;
-
-// ---- Delegated buying (optional, side panel) — see the comment above #delegate-toggle in the ----
-// ---- markup. Entirely separate state from pendingTx/summary/sign above; nothing here is read by ----
-// ---- the normal Get-quote/Approve-in-wallet flow, and nothing there is read by this. ----
-function resetDelegatePanel() {
-  $('delegate-toggle').hidden = true;
-  $('delegate').hidden = true;
-  $('d-summary').hidden = true;
-  $('d-buy-area').hidden = true;
-  $('d-revoke').hidden = true;
-  $('d-msg').textContent = '';
-  pendingDelegateBuy = null;
-}
-
-function refreshDelegateToggle() {
-  $('delegate-toggle').hidden = !(config.swapEnabled && heldTokens.length);
-}
-
-function currentDelegateToken() { return heldTokens.find((t) => t.mint === $('d-pay').value) || null; }
-
-async function tokenProgramFor(mintStr) {
-  for (const url of config.publicRpcs) {
-    try {
-      const info = await new Connection(url, 'confirmed').getAccountInfo(pk(mintStr));
-      if (!info) throw new Error('not found');
-      return info.owner;
-    } catch { /* try the next RPC */ }
-  }
-  throw new Error('Could not check this token right now. Try again in a moment.');
-}
-
-async function withBlockhash() {
-  for (const url of config.publicRpcs) {
-    try { return (await new Connection(url, 'confirmed').getLatestBlockhash('confirmed')).blockhash; } catch { /* next */ }
-  }
-  throw new Error('Could not reach Solana right now. Try again in a moment.');
-}
-
-async function sendDelegateTx(signedBytes) {
-  for (const url of config.publicRpcs) {
-    try { return await new Connection(url, 'confirmed').sendRawTransaction(signedBytes, { maxRetries: 3 }); } catch { /* next */ }
-  }
-  throw new Error('Could not submit the transaction. Try again.');
-}
-
-$('delegate-toggle').onclick = () => {
-  const sel = $('d-pay');
-  sel.replaceChildren();
-  for (const t of heldTokens) sel.append(new Option(`${t.symbol} · ${shortBal(t.amount, t.decimals)} held`, t.mint));
-  $('delegate').hidden = false;
-  $('delegate-toggle').hidden = true;
-  checkDelegateStatus();
-};
-$('d-pay').onchange = checkDelegateStatus;
-
-let pendingDelegateBuy = null;
-
-async function checkDelegateStatus() {
-  const t = currentDelegateToken();
-  $('d-summary').hidden = true; $('d-buy-area').hidden = true; $('d-revoke').hidden = true; pendingDelegateBuy = null;
-  if (!t) { $('d-status').textContent = 'No eligible tokens found in this wallet.'; return; }
-  $('d-status').textContent = 'Checking your current approval…';
-  try {
-    const payProgram = await tokenProgramFor(t.mint);
-    let allowance = 0n, ok = false;
-    for (const url of config.publicRpcs) {
-      try {
-        ({ allowance } = await getDelegateAllowance(new Connection(url, 'confirmed'), {
-          owner: pk($('who').dataset.address), payMint: pk(t.mint), payProgram, delegate: pk(config.seller),
-        }));
-        ok = true; break;
-      } catch { /* try the next RPC */ }
-    }
-    if (!ok) throw new Error('Could not check your approval right now. Try again in a moment.');
-    if (allowance > 0n) {
-      $('d-status').textContent = `Approved: ${formatUnits(allowance, t.decimals)} ${t.symbol} available to spend.`;
-      $('d-buy-area').hidden = false;
-      $('d-revoke').hidden = false;
-    } else {
-      $('d-status').textContent = `Not yet approved for ${t.symbol}.`;
-    }
-  } catch (e) { $('d-status').textContent = e.message || 'Could not check your approval right now.'; }
-}
-
-$('d-approve').onclick = async () => {
-  const t = currentDelegateToken();
-  if (!t) return;
-  try {
-    $('d-approve').disabled = true;
-    $('d-msg').textContent = '';
-    const amountRaw = parseUnits($('d-amount').value, t.decimals);
-    if (amountRaw <= 0n) throw new Error('Enter an amount');
-    const payProgram = await tokenProgramFor(t.mint);
-    const blockhash = await withBlockhash();
-    const tx = buildApprove({
-      owner: pk($('who').dataset.address), payMint: pk(t.mint), payProgram, payDecimals: t.decimals,
-      delegate: pk(config.seller), amountRaw, blockhash,
-    });
-    $('d-msg').textContent = 'Approve the transaction in your wallet…';
-    const signed = await adapter.sign(tx);
-    $('d-msg').textContent = 'Submitting…';
-    const sig = await sendDelegateTx(signed);
-    await waitForDelegateConfirmation(sig, 'Approval');
-    $('d-amount').value = '';
-    await checkDelegateStatus();
-  } catch (e) { $('d-msg').textContent = e.message || 'Approval was cancelled'; }
-  finally { $('d-approve').disabled = false; }
-};
-
-$('d-revoke').onclick = async () => {
-  const t = currentDelegateToken();
-  if (!t) return;
-  try {
-    $('d-revoke').disabled = true;
-    $('d-msg').textContent = '';
-    const payProgram = await tokenProgramFor(t.mint);
-    const blockhash = await withBlockhash();
-    const tx = buildRevoke({ owner: pk($('who').dataset.address), payMint: pk(t.mint), payProgram, blockhash });
-    $('d-msg').textContent = 'Approve the revoke in your wallet…';
-    const signed = await adapter.sign(tx);
-    $('d-msg').textContent = 'Submitting…';
-    const sig = await sendDelegateTx(signed);
-    await waitForDelegateConfirmation(sig, 'Revoke');
-    await checkDelegateStatus();
-  } catch (e) { $('d-msg').textContent = e.message || 'Revoke was cancelled'; }
-  finally { $('d-revoke').disabled = false; }
-};
-
-$('d-quote').onclick = async () => {
-  const t = currentDelegateToken();
-  if (!t) return;
-  $('d-summary').hidden = true; pendingDelegateBuy = null;
-  try {
-    $('d-msg').textContent = 'Getting a preview…';
-    const body = { buyer: $('who').dataset.address, payMint: t.mint, amount: $('d-spend').value };
-    const res = await fetch('/api/delegate-quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not get a preview');
-    $('d-s-pay').textContent = `${formatUnits(BigInt(data.amountIn), t.decimals)} ${t.symbol}`;
-    $('d-s-get').textContent = `${formatUnits(BigInt(data.tokenRaw), data.decimals)} tokens`;
-    $('d-s-left').textContent = `${formatUnits(BigInt(data.remainingAfter), t.decimals)} ${t.symbol}`;
-    pendingDelegateBuy = body;
-    $('d-summary').hidden = false;
-    $('d-msg').textContent = '';
-  } catch (e) { $('d-msg').textContent = e.message; }
-};
-
-$('d-confirm').onclick = async () => {
-  if (!pendingDelegateBuy) return;
-  try {
-    $('d-confirm').disabled = true;
-    $('d-msg').textContent = 'Buying — no wallet popup needed…';
-    const res = await fetch('/api/delegate-buy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pendingDelegateBuy) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Purchase failed');
-    $('d-summary').hidden = true; pendingDelegateBuy = null; $('d-spend').value = '';
-    await waitForDelegateConfirmation(data.signature, 'Purchase');
-    await checkDelegateStatus();
-  } catch (e) { $('d-msg').textContent = e.message || 'Purchase failed'; }
-  finally { $('d-confirm').disabled = false; }
-};
-
-async function waitForDelegateConfirmation(sig, label) {
-  for (let i = 0; i < 40; i++) {
-    const { status } = await (await fetch(`/api/status?sig=${enc(sig)}`)).json();
-    if (status === 'confirmed' || status === 'finalized') { $('d-msg').textContent = `${label} confirmed.`; return; }
-    if (status === 'failed') throw new Error(`${label} failed, nothing moved.`);
-    await new Promise((r) => setTimeout(r, 1200));
-  }
-  $('d-msg').textContent = `${label} sent — still confirming.`;
-}
 
 $('quote').onclick = async () => {
   $('summary').hidden = true; pendingTx = null;
