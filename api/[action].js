@@ -145,6 +145,25 @@ const airdropCodes = new Set((env.AIRDROP_REFCODES || '').split(',').map((s) => 
 const airdropTelegramUrl = env.AIRDROP_TELEGRAM_URL || '';
 const airdropEnabled = Boolean(enabled && airdropAmount > 0 && airdropCodes.size);
 
+// ---- Brand config: name/colors only, driven entirely by Vercel env vars so the site can be
+// reskinned for a future rebrand without touching code -- just change these in Vercel. The logo
+// itself stays a plain file at /assets/float-logo.jpg; swap that file in GitHub to change it. ----
+const brandName = env.BRAND_NAME || 'FLOAT';
+const brandConfig = {
+  name: brandName,
+  tokenSymbol: env.BRAND_TOKEN_SYMBOL || `$${brandName}`,
+  siteUrl: env.BRAND_SITE_URL || 'https://www.floatlaunch.xyz',
+  xUrl: env.BRAND_X_URL || 'https://x.com/floatdotxyz',
+  colors: {
+    bg1: env.BRAND_BG1 || '#060a1f',
+    bg2: env.BRAND_BG2 || '#0d1a4a',
+    accent: env.BRAND_ACCENT || '#ffffff',
+    glow: env.BRAND_GLOW || '#4e7bff',
+    grad1: env.BRAND_GRAD1 || '#8b3ff0',
+    grad2: env.BRAND_GRAD2 || '#22d3ee',
+  },
+};
+
 // ---- USD prices (Jupiter Price API v3). Tokens without a reliable price are simply missing from its answer. ----
 const priceCache = new Map(); // mint -> { usd, at }
 async function usdPrice(mintKey) {
@@ -273,6 +292,10 @@ export default async function handler(req, res) {
 
     if (action === 'airdrop-config') {
       return res.json({ enabled: airdropEnabled, amount: airdropAmount, telegramUrl: airdropTelegramUrl });
+    }
+
+    if (action === 'brand-config') {
+      return res.json(brandConfig);
     }
 
     if (action === 'airdrop-check') {

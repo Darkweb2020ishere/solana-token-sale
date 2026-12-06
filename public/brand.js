@@ -1,0 +1,32 @@
+// Shared rebrand loader. Every page calls applyBrand() once at startup. It fetches
+// /api/brand-config -- which is driven entirely by Vercel environment variables (BRAND_NAME,
+// BRAND_TOKEN_SYMBOL, BRAND_SITE_URL, BRAND_X_URL, BRAND_BG1/BG2/ACCENT/GLOW/GRAD1/GRAD2) -- and
+// applies the name, links and color theme to any element tagged with a matching data-brand
+// attribute. This means a full rebrand (new name, new theme colors) only ever needs changing
+// those variables in Vercel, plus swapping the logo file itself at /assets/float-logo.jpg in
+// GitHub -- no code changes. Falls back to the current FLOAT defaults if the fetch fails.
+export async function applyBrand() {
+  let brand;
+  try { brand = await (await fetch('/api/brand-config')).json(); }
+  catch { brand = {}; }
+
+  const name = brand.name || 'FLOAT';
+  const tokenSymbol = brand.tokenSymbol || '$FLOAT';
+  const siteUrl = brand.siteUrl || 'https://www.floatlaunch.xyz';
+  const xUrl = brand.xUrl || 'https://x.com/floatdotxyz';
+  const colors = brand.colors || {};
+
+  const root = document.documentElement.style;
+  if (colors.bg1) root.setProperty('--bg1', colors.bg1);
+  if (colors.bg2) root.setProperty('--bg2', colors.bg2);
+  if (colors.accent) root.setProperty('--accent', colors.accent);
+  if (colors.glow) root.setProperty('--glow', colors.glow);
+  if (colors.grad1) root.setProperty('--grad1', colors.grad1);
+  if (colors.grad2) root.setProperty('--grad2', colors.grad2);
+
+  document.querySelectorAll('[data-brand="name"]').forEach((el) => { el.textContent = name; });
+  document.querySelectorAll('[data-brand="home-link"]').forEach((el) => { el.href = siteUrl; });
+  document.querySelectorAll('[data-brand="x-link"]').forEach((el) => { el.href = xUrl; });
+
+  return { name, tokenSymbol, siteUrl, xUrl, colors };
+}
