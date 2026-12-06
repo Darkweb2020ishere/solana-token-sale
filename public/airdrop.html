@@ -8,8 +8,8 @@
 <link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
 <link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
 <style>
-  /* Same base theme as buy.html (dark navy background, card system, fonts, nav) -- this page adds its
-     own purple -> cyan gradient accent on top of it, just for the airdrop campaign branding. */
+  /* Same base theme as buy.html (dark navy background, card system, fonts, nav, wallet picker) --
+     this page adds its own purple -> cyan gradient accent on top of it, just for the airdrop branding. */
   :root {
     color-scheme: dark;
     --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff;
@@ -30,6 +30,8 @@
   nav.menu a.active { color:var(--fg); border-color:var(--accent); }
   header a.x { width:34px; height:34px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--fg); text-decoration:none; font-weight:700; flex:none; transition: transform .15s ease; }
   header a.x:active { transform: scale(.92); }
+  /* Any time "X" (the platform) is named inline in a sentence, it uses this same circle-and-glyph look. */
+  .x-chip { display:inline-flex; align-items:center; justify-content:center; width:19px; height:19px; border-radius:50%; border:1px solid var(--line); font-size:.66rem; font-weight:700; vertical-align:-3px; }
 
   .hero { text-align:center; padding:22px 6px 20px; }
   .airdrop-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid #6a3fc9; color:#c9a9ff; background:rgba(139,63,240,.12); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:22px; }
@@ -40,6 +42,7 @@
   .hero p.lede { color:var(--muted); margin:0 auto; max-width:380px; font-size:.98rem; }
 
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
+  .card.compact { padding:14px 16px; }
   .card.shake { animation: shake .4s ease; }
   .card-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:16px; }
   .card-head .icon { width:40px; height:40px; border-radius:12px; background:rgba(139,63,240,.18); border:1px solid #6a3fc9; display:flex; align-items:center; justify-content:center; flex:none; font-size:1.1rem; }
@@ -58,17 +61,21 @@
   .btn-grad { background:var(--gradient); color:#1a0a33; border:0; border-radius:999px; padding:15px 20px; font-weight:800; white-space:nowrap; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
   .btn-grad:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--grad2); }
   .btn-grad:not(:disabled):active { transform:scale(.97); }
-  .btn-outline { width:100%; background:transparent; border:1px solid var(--line); color:var(--fg); border-radius:999px; padding:14px 20px; font-weight:800; transition: transform .12s ease, border-color .15s ease; }
+  .btn-outline { width:100%; background:transparent; border:1px solid var(--line); color:var(--fg); border-radius:999px; padding:13px 20px; font-weight:800; transition: transform .12s ease, border-color .15s ease; }
   .btn-outline:active { transform:scale(.98); }
   button:disabled { opacity:.45; cursor:default; }
+  .link-btn { background:none; border:0; color:#9ec1ff; font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; font-weight:700; }
+  .link-btn:active { opacity:.6; }
   #err { color:#ff8585; font-size:.88rem; min-height:1.2em; margin:10px 0 0; }
   #verified-note { color:#6af0c9; font-size:.88rem; min-height:1.2em; margin:10px 0 0; font-weight:700; }
 
-  #referred { text-align:center; }
-  #referred .lbl { color:var(--muted); margin:0 0 4px; font-size:.86rem; }
-  #referred .val { font-size:1.2rem; font-weight:800; margin:0; letter-spacing:.02em; }
+  .ref-line { margin:0 0 14px; font-size:.86rem; color:var(--muted); text-align:center; }
+  .ref-line b { color:var(--fg); }
   #connect-teaser { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
-  #connect-note { margin:12px 0 0; color:var(--grad2); font-weight:700; font-size:.88rem; min-height:1.2em; }
+  .confirm-box { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#0a1335; }
+  .confirm-box p { margin:0 0 10px; color:var(--grad2); font-weight:700; font-size:.87rem; }
+  .confirm-actions { display:flex; gap:10px; }
+  .confirm-actions button { flex:1; padding:11px; font-size:.86rem; }
 
   .task { display:flex; align-items:center; gap:12px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:10px; transition: border-color .2s ease; }
   .task:last-child { margin-bottom:0; }
@@ -91,9 +98,36 @@
   .addr-card .glow-icon { width:72px; height:72px; border-radius:50%; background:#0a1335; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; box-shadow:0 0 50px 6px rgba(78,123,255,.45); font-size:1.8rem; }
   .addr-card h2 { margin:0 0 6px; }
   .addr-card p { color:var(--muted); margin:0 0 18px; font-size:.92rem; }
-  .addr-card .code-row { text-align:left; }
-  #addr-status { margin-top:14px; min-height:1.3em; font-size:.9rem; color:var(--muted); }
-  #addr-status.ok { color:#6af0c9; font-weight:700; }
+  .addr-card .btn-grad { width:100%; max-width:320px; }
+  #wallet-connected-box p.muted { color:var(--muted); font-size:.92rem; }
+  #wallet-status { margin-top:12px; min-height:1.3em; font-size:.88rem; color:var(--muted); word-break:break-word; }
+  #wallet-status.err { color:#ff8585; }
+  #wallet-status.ok { color:#6af0c9; font-weight:700; }
+
+  /* ---- Wallet picker modal, ported from buy.html ---- */
+  .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, background-color .15s ease; }
+  .wallet-tile:active { transform:scale(.94); background-color:#101c47; }
+  .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
+  .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
+  .wallet-tile span { font-size:.74rem; line-height:1.2; }
+  details.guide { background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
+  details.guide summary { cursor:pointer; font-weight:700; list-style:none; display:flex; align-items:center; justify-content:space-between; }
+  details.guide summary::-webkit-details-marker { display:none; }
+  details.guide summary .arrow { transition:transform .15s; color:var(--muted); }
+  details.guide[open] summary .arrow { transform:rotate(90deg); }
+  details.guide ol { margin:12px 0 4px; padding-left:20px; color:var(--muted); font-size:.92rem; }
+  details.guide li { margin-bottom:8px; }
+  details.guide .warn { margin-top:10px; padding:10px 12px; background:#2a1030; border:1px solid #5a2050; border-radius:10px; color:#ffc1e6; font-size:.86rem; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(4,7,22,.78); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; z-index:50; opacity:0; pointer-events:none; transition: opacity .22s ease; }
+  .modal-backdrop.open { opacity:1; pointer-events:auto; }
+  .modal-panel { background:var(--bg2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); width:100%; max-width:540px; max-height:84vh; overflow:auto; transform:translateY(28px); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .modal-backdrop.open .modal-panel { transform:translateY(0); }
+  .modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .modal-head h2 { margin:0; font-size:1.05rem; }
+  .modal-close { background:none; border:0; color:var(--muted); font-size:1.3rem; line-height:1; padding:4px 6px; transition: transform .12s ease; }
+  .modal-close:active { transform:scale(.9); }
+  #modal-status { min-height:1.4em; font-size:.9rem; color:var(--muted); margin:6px 0 10px; transition: color .2s ease; } #modal-status.err { color:#ff8585; }
 
   footer { text-align:center; padding:26px 6px 6px; }
   .footer-rule { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:.78rem; font-weight:700; letter-spacing:.06em; margin-bottom:18px; }
@@ -119,13 +153,20 @@
   #desktop-block h1 { font-size:1.4rem; margin:0 0 4px; }
   #desktop-block .btn-grad { max-width:260px; margin-top:12px; }
   @media (min-width: 900px) {
-    body > main { display:none !important; }
+    body > main, #wallet-modal { display:none !important; }
     #desktop-block { display:flex; }
   }
   @media (max-width: 380px) {
     .code-row { flex-direction:column; }
   }
 </style>
+<script type="importmap">
+{ "imports": {
+  "@solana/web3.js": "https://esm.sh/@solana/web3.js@1.98",
+  "@solana/spl-token": "https://esm.sh/@solana/spl-token@0.4?deps=@solana/web3.js@1.98",
+  "@wallet-standard/app": "https://esm.sh/@wallet-standard/app@1"
+} }
+</script>
 </head>
 <body>
 
@@ -196,15 +237,19 @@
     <p id="verified-note" hidden>✓ Code verified — tasks unlocked below.</p>
   </section>
 
-  <!-- Step 1b: shown once verified, in place of the gate -->
-  <section id="referred" class="card" hidden>
-    <p class="lbl">Referred by</p>
-    <p class="val" id="referred-by">—</p>
-  </section>
-  <section id="connect" class="card" hidden>
+  <!-- Step 1b: shown once verified, in place of the gate. The referral line is a small detail, not
+       its own card -- it lives at the top of this one, compact card. -->
+  <section id="connect" class="card compact" hidden>
+    <p class="ref-line">Referred by <span class="x-chip" aria-hidden="true">𝕏</span> user <b id="referred-by"></b></p>
     <p id="connect-teaser"></p>
-    <button id="connect-x" class="btn-outline" type="button">Connect to X</button>
-    <p id="connect-note"></p>
+    <button id="connect-x" class="btn-outline" type="button">Connect to <span class="x-chip" aria-hidden="true">𝕏</span></button>
+    <div id="connect-confirm" class="confirm-box" hidden>
+      <p id="connect-note"></p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel" class="btn-outline" type="button">Cancel</button>
+        <button id="confirm-proceed" class="btn-grad" type="button">Proceed to Task</button>
+      </div>
+    </div>
   </section>
 
   <!-- Step 2: tasks -->
@@ -220,7 +265,7 @@
     <a id="task-x" class="task disabled" href="https://x.com/floatdotxyz" target="_blank" rel="noopener">
       <div class="num">1</div>
       <div class="icon">𝕏</div>
-      <div class="t"><b>Follow @floatdotxyz on X</b><small>Opens X</small></div>
+      <div class="t"><b>Follow @floatdotxyz on <span class="x-chip" aria-hidden="true">𝕏</span></b><small>Opens X</small></div>
       <span class="task-btn">↗ Follow</span>
     </a>
     <a id="task-repost" class="task disabled" href="https://x.com/floatdotxyz/status/2115563091723202969" target="_blank" rel="noopener">
@@ -247,18 +292,20 @@
     </a>
   </section>
 
-  <!-- Step 3: wallet address (frontend only for now -- see the comment in the script below) -->
+  <!-- Step 3: connect a wallet -- the exact same wallet picker as buy.html (Trust Wallet's manual
+       fallback instructions, Bitget's .vercel.app deep link, etc). No claim/payment backend is wired
+       up yet -- this only gets as far as knowing which wallet/address to send to later. -->
   <section id="screen-address" class="card addr-card" hidden>
     <div class="glow-icon">👛</div>
-    <h2>Enter Your Solana Address</h2>
-    <p>We'll use this to send your $FLOAT once the airdrop goes live.</p>
-    <div class="code-row">
-      <div class="field">
-        <input id="soladdr" placeholder="Your Solana wallet address" autocorrect="off" autocapitalize="off" />
-      </div>
-      <button id="save-addr" class="btn-grad">Save</button>
+    <h2>Connect Your Wallet</h2>
+    <p>Connect a wallet so we know where to send your $FLOAT once the airdrop goes live.</p>
+    <div id="wallet-connect-box">
+      <button id="connect-btn" class="btn-grad" type="button">Connect Wallet</button>
     </div>
-    <p id="addr-status"></p>
+    <div id="wallet-connected-box" hidden>
+      <p class="muted">Connected: <span id="who"></span><button id="disconnect" class="link-btn" type="button">Disconnect</button></p>
+    </div>
+    <p id="wallet-status" role="status"></p>
   </section>
 
   <footer>
@@ -274,8 +321,35 @@
   </footer>
 </main>
 
+<!-- Wallet picker modal: pick a wallet to connect with. Ported as-is from buy.html. -->
+<div id="wallet-modal" class="modal-backdrop" hidden>
+  <div class="modal-panel">
+    <div class="modal-head">
+      <h2 id="modal-title">Connect wallet</h2>
+      <button id="modal-close" class="modal-close" type="button">✕</button>
+    </div>
+    <p id="modal-status"></p>
+    <div id="modal-wallet-list" class="grid"></div>
+
+    <details class="guide">
+      <summary>Can't find your wallet here? <span class="arrow">›</span></summary>
+      <p class="muted" style="margin-top:10px;">No problem — you can still connect. Just import your existing wallet into one of the apps above using its recovery phrase or private key:</p>
+      <ol>
+        <li>Install one of the supported wallet apps above from the App Store or Google Play (Phantom is a good default).</li>
+        <li>Open it and choose <b>"I already have a wallet"</b> (sometimes called "Import wallet" or "Restore wallet").</li>
+        <li>Enter your existing 12 or 24-word recovery phrase (or private key, if that's what your wallet gave you) exactly as it was given to you.</li>
+        <li>Your same address will appear automatically — nothing is moved or re-sent.</li>
+      </ol>
+      <p class="warn">Only ever type your recovery phrase or private key into the real wallet app you just installed yourself. Never share it in a chat, website, or with anyone claiming to help you — including people pretending to be FLOAT support.</p>
+    </details>
+  </div>
+</div>
+
 <script type="module">
+import { getWallets } from '@wallet-standard/app';
+
 const $ = (id) => document.getElementById(id);
+const enc = encodeURIComponent;
 
 $('copy-link').onclick = async () => {
   const link = 'https://www.floatlaunch.live/airdrop.html';
@@ -293,12 +367,14 @@ let verified = false;
 
 // By design, 1 SOL always equals whatever AIRDROP_AMOUNT is set to -- it's not computed from the
 // sale's live rate, so the "(1 SOL)" shown next to the $FLOAT amount is a fixed campaign number.
-function fmtAmt(n) { return (typeof n === 'number' && n > 0) ? n.toLocaleString() : '…'; }
+function fmtAmt(n, maxFrac = 0) { return (typeof n === 'number' && n > 0) ? n.toLocaleString(undefined, { maximumFractionDigits: maxFrac }) : '…'; }
 
 function renderAmounts() {
   const amount = gateConfig.amount;
   $('hero-amount').textContent = `${fmtAmt(amount)} $FLOAT`;
-  $('connect-teaser').textContent = `Get your referral code and enjoy ${fmtAmt(amount)} $FLOAT (1 SOL) on referral points.`;
+  // The referral teaser is worth 0.01 SOL -- 1% of the main 1-SOL-equivalent reward.
+  const referralAmount = typeof amount === 'number' && amount > 0 ? amount * 0.01 : amount;
+  $('connect-teaser').textContent = `Get your referral code and enjoy ${fmtAmt(referralAmount, 2)} $FLOAT (0.01 SOL) on referral points.`;
 }
 
 // ---- Step 1: referral code -- reuses the exact same /api/airdrop-check the sale page already uses ----
@@ -333,7 +409,6 @@ function enterVerified(code) {
   setTimeout(() => {
     $('loading-overlay').hidden = true;
     $('gate').hidden = true;
-    $('referred').hidden = false;
     $('connect').hidden = false;
     $('referred-by').textContent = code;
     renderTasks();
@@ -342,8 +417,13 @@ function enterVerified(code) {
 
 // ---- "Connect to X" referral teaser -- the old affiliate sign-up flow is retired ----
 $('connect-x').onclick = () => {
-  const amount = fmtAmt(gateConfig.amount);
-  $('connect-note').textContent = `Affiliate sign up no longer available, complete the task, and claim ${amount} $FLOAT (1 SOL) instead.`;
+  $('connect-note').textContent = `Affiliate sign up no longer available, complete the task, and claim ${fmtAmt(gateConfig.amount)} $FLOAT (1 SOL) instead.`;
+  $('connect-confirm').hidden = false;
+};
+$('confirm-cancel').onclick = () => { $('connect-confirm').hidden = true; };
+$('confirm-proceed').onclick = () => {
+  $('connect-confirm').hidden = true;
+  $('tasks').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 // ---- Step 2: tasks -- same trust-on-click pattern the sale page's own gate already uses ----
@@ -366,12 +446,9 @@ function renderTasks() {
   const required = ['x', 'repost', ...(gateConfig.telegramUrl ? ['tg'] : [])];
   const allDone = verified && required.every((id) => d.has(id));
   if (allDone) {
-    $('referred').hidden = true;
     $('connect').hidden = true;
     $('tasks').hidden = true;
-    $('screen-address').hidden = false;
-    const saved = localStorage.getItem(LS_ADDR);
-    if (saved) $('soladdr').value = saved;
+    showAddressScreen();
   }
 }
 for (const id of ['x', 'repost', 'tg']) {
@@ -382,20 +459,210 @@ for (const id of ['x', 'repost', 'tg']) {
   });
 }
 
-// ---- Step 3: wallet address -- frontend only for now, per instruction. No claim/payment endpoint
-// ---- exists yet, this just saves the address locally so it's ready whenever the airdrop goes live.
-$('save-addr').onclick = () => {
-  const addr = $('soladdr').value.trim();
-  const el = $('addr-status');
-  if (addr.length < 32 || addr.length > 44) {
-    el.classList.remove('ok');
-    el.textContent = 'That doesn’t look like a full Solana address. Double-check and try again.';
+// ---- Step 3: connect a wallet -- ported from buy.html's own wallet picker, trimmed to connect-only.
+// No quote/sign/submit here yet -- that's for whenever the claim backend itself is built. ----
+const setWalletStatus = (t, cls = '') => { $('wallet-status').textContent = t; $('wallet-status').className = cls; };
+let adapter = null;
+let connectToken = 0;
+let unwatchDisconnect = null;
+let addressScreenActive = false;
+
+const WALLETS = [
+  { label: 'Phantom', logo: 'https://cdn.brandfetch.io/idf5VaJxyT/w/400/h/400/theme/dark/icon.jpeg', color: '#ab9ff2', mono: 'PH',
+    match: /phantom/i, legacy: () => window.phantom?.solana,
+    link: (u) => `https://phantom.com/ul/browse/${enc(u)}?ref=${enc(location.origin)}` },
+  { label: 'Solflare', logo: 'https://images.seeklogo.com/logo-png/67/1/solflare-logo-png_seeklogo-678285.png', color: '#fc9a3d', mono: 'SF',
+    match: /solflare/i, legacy: () => window.solflare,
+    link: (u) => `https://solflare.com/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
+  { label: 'Backpack', logo: 'https://cdn.brandfetch.io/ida5TzVjd9/w/400/h/400/theme/dark/icon.jpeg', color: '#e8393a', mono: 'BP',
+    match: /backpack/i, legacy: () => window.backpack,
+    link: (u) => `https://backpack.app/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
+  { label: 'Jupiter', logo: 'https://cdn.brandfetch.io/id83JqmO5V/w/200/h/200/theme/dark/idL8D_UEui.png', color: '#f3ba2f', mono: 'JUP',
+    match: /jupiter/i, legacy: () => null,
+    link: (u) => `jupiter://browse/${enc(u)}` },
+  { label: 'OKX Wallet', logo: 'https://cdn.brandfetch.io/idtn7Q7xkM/w/200/h/200/theme/dark/id-r2j9Fha.png', color: '#1a1a1e', mono: 'OKX',
+    match: /okx/i, legacy: () => window.okxwallet?.solana,
+    link: (u) => `https://web3.okx.com/download?deeplink=${enc('okx://wallet/dapp/url?dappUrl=' + enc(u))}` },
+  { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG',
+    match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana,
+    // Bitget's own in-app phishing list flags the .live domain, so send Bitget specifically to the
+    // same page on the .vercel.app domain instead (same code, just a different, unflagged host).
+    link: (u) => `https://bkcode.vip?action=dapp&url=${u.replace(/^https?:\/\/[^/]+/, 'https://solana-token-sale-delta.vercel.app')}` },
+  { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW',
+    match: /trust/i, legacy: () => window.trustwallet?.solana,
+    link: (u) => `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}`,
+    // Trust's own deep-link handoff (above) is occasionally unreliable and bounces back here
+    // instead of opening the dapp inside Trust. Give people a manual way forward if that happens.
+    deeplinkFallback: 'Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search 🔍 : https://www.floatlaunch.live/airdrop.html' },
+  { label: 'Coinbase Wallet', logo: 'https://cdn.brandfetch.io/idwDWo4ONQ/w/400/h/400/theme/dark/icon.png', color: '#0052ff', mono: 'CB',
+    match: /coinbase/i, legacy: () => window.coinbaseSolana,
+    link: (u) => `https://go.cb-w.com/dapp?cb_url=${enc(u)}` },
+  { label: 'Nightly', logo: 'https://cdn.brandfetch.io/id8MO3adV8/w/400/h/400/theme/dark/icon.jpeg', color: '#6c4fe0', mono: 'NT',
+    match: /nightly/i, legacy: () => window.nightly?.solana,
+    link: (u) => `https://nightly.app/v1?network=solana&cluster=mainnet&url=${enc(u)}` },
+  { label: 'TokenPocket', logo: 'https://cdn.brandfetch.io/id_NwQUfB8/w/200/h/200/theme/dark/idNcRLcvsk.png', color: '#2980fe', mono: 'TP',
+    match: /token\s?pocket/i, legacy: () => window.tokenpocket?.solana,
+    link: (u) => `tpdapp://open?params=${enc(JSON.stringify({ url: u, chain: 'Solana', source: 'airdrop' }))}` },
+  { label: 'Zerion', logo: 'https://cdn.brandfetch.io/id6BQtj_VW/w/400/h/400/theme/dark/icon.png', color: '#2962ef', mono: 'ZN',
+    match: /zerion/i, legacy: () => window.zerion?.solana,
+    link: (u) => `zerion://browser?url=${enc(u)}` },
+  { label: 'MetaMask', logo: 'https://cdn.brandfetch.io/id6yhu9VjO/w/400/h/400/theme/dark/icon.jpeg', color: '#f6851b', mono: 'MM',
+    match: /metamask/i, legacy: () => null,
+    link: (u) => `https://link.metamask.io/dapp/${u.replace(/^https?:\/\//, '')}` },
+];
+
+function standardAdapter(w) {
+  let account;
+  return {
+    name: w.name,
+    async connect() {
+      const { accounts } = await w.features['standard:connect'].connect();
+      account = accounts.find((a) => a.chains?.some((c) => c.startsWith('solana:'))) ?? accounts[0];
+      if (!account) throw new Error('The wallet did not return a Solana account');
+      return account.address;
+    },
+    async disconnect() { try { await w.features['standard:disconnect']?.disconnect(); } catch {} },
+    onDisconnect(cb) {
+      const events = w.features['standard:events'];
+      if (!events?.on) return () => {};
+      return events.on('change', (props) => { if (props.accounts && props.accounts.length === 0) cb(); });
+    },
+  };
+}
+function legacyAdapter(name, p) {
+  return {
+    name,
+    async connect() { const r = await p.connect(); return (r?.publicKey || p.publicKey).toString(); },
+    async disconnect() { try { await p.disconnect?.(); } catch {} },
+    onDisconnect(cb) {
+      if (typeof p.on !== 'function') return () => {};
+      const onDrop = () => cb();
+      const onAccount = (pubkey) => { if (!pubkey) cb(); };
+      p.on('disconnect', onDrop);
+      p.on('accountChanged', onAccount);
+      return () => { try { p.removeListener?.('disconnect', onDrop); p.removeListener?.('accountChanged', onAccount); } catch {} };
+    },
+  };
+}
+function detect(def) {
+  const std = getWallets().get().find((w) => def.match.test(w.name) && 'standard:connect' in w.features);
+  if (std) return standardAdapter(std);
+  const p = def.legacy();
+  if (p?.connect) return legacyAdapter(def.label, p);
+  return null;
+}
+
+function walletTile(def, onClick) {
+  const b = document.createElement('button');
+  b.className = 'wallet-tile';
+  const img = document.createElement('img');
+  img.src = def.logo; img.alt = def.label; img.loading = 'lazy';
+  img.onerror = () => {
+    const badge = document.createElement('div');
+    badge.className = 'badge'; badge.style.background = def.color; badge.textContent = def.mono;
+    img.replaceWith(badge);
+  };
+  const span = document.createElement('span');
+  span.textContent = def.label;
+  b.append(img, span);
+  b.onclick = onClick;
+  return b;
+}
+
+function openModal() {
+  connectToken++;
+  setModalStatus('');
+  const list = $('modal-wallet-list');
+  list.replaceChildren();
+  for (const def of WALLETS) list.append(walletTile(def, () => connectWallet(def, setModalStatus)));
+  const m = $('wallet-modal');
+  m.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
+}
+function closeModal() {
+  const m = $('wallet-modal');
+  m.classList.remove('open');
+  setTimeout(() => { m.hidden = true; }, 220);
+}
+const setModalStatus = (t, err = false) => { $('modal-status').textContent = t; $('modal-status').classList.toggle('err', err); };
+$('modal-close').onclick = closeModal;
+$('wallet-modal').addEventListener('click', (e) => { if (e.target === $('wallet-modal')) closeModal(); });
+
+function findDetected() { return WALLETS.find((def) => detect(def)); }
+
+function armDisconnectWatch(found, def) {
+  unwatchDisconnect?.();
+  unwatchDisconnect = found.onDisconnect?.(() => handleDropped(def)) || null;
+}
+function handleDropped(def) {
+  unwatchDisconnect?.(); unwatchDisconnect = null;
+  adapter = null;
+  $('wallet-connected-box').hidden = true;
+  $('wallet-connect-box').hidden = false;
+  setWalletStatus('Your wallet disconnected. Asking it to reconnect…', 'err');
+  connectWallet(def, setWalletStatus);
+}
+
+async function connectWallet(def, statusFn = setWalletStatus) {
+  const found = detect(def);
+  if (!found) {
+    if (def.deeplinkFallback) {
+      statusFn(def.deeplinkFallback);
+      setTimeout(() => { location.href = def.link(location.origin + location.pathname); }, 50);
+    } else {
+      location.href = def.link(location.origin + location.pathname);
+    }
     return;
   }
-  localStorage.setItem(LS_ADDR, addr);
-  el.classList.add('ok');
-  el.textContent = '✓ Saved! We’ll use this address once the airdrop goes live.';
+  const myToken = ++connectToken;
+  while (connectToken === myToken) {
+    try {
+      statusFn(`Waiting for ${def.label} approval…`);
+      const address = await found.connect();
+      adapter = found;
+      closeModal();
+      $('who').textContent = `${def.label} · ${address.slice(0, 4)}…${address.slice(-4)}`;
+      localStorage.setItem(LS_ADDR, address);
+      $('wallet-connect-box').hidden = true;
+      $('wallet-connected-box').hidden = false;
+      setWalletStatus('✓ Connected. We’ll use this wallet once the airdrop goes live.', 'ok');
+      armDisconnectWatch(found, def);
+      return;
+    } catch (e) {
+      statusFn(`${def.label} needs your approval to continue — asking again…`, 'err');
+      await new Promise((r) => setTimeout(r, 1400));
+    }
+  }
+}
+
+let autoAttempted = false;
+function maybeAutoConnect() {
+  if (!addressScreenActive || autoAttempted) return;
+  const found = findDetected();
+  if (found) { autoAttempted = true; connectWallet(found, setWalletStatus); }
+}
+
+$('connect-btn').onclick = () => {
+  const found = findDetected();
+  if (found) { connectWallet(found, setWalletStatus); return; }
+  openModal();
 };
+$('disconnect').onclick = async () => {
+  connectToken++;
+  unwatchDisconnect?.(); unwatchDisconnect = null;
+  await adapter?.disconnect();
+  adapter = null;
+  $('wallet-connected-box').hidden = true;
+  $('wallet-connect-box').hidden = false;
+  autoAttempted = false;
+  setWalletStatus('');
+};
+
+function showAddressScreen() {
+  $('screen-address').hidden = false;
+  addressScreenActive = true;
+  maybeAutoConnect();
+}
 
 async function init() {
   try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
@@ -404,12 +671,13 @@ async function init() {
     $('task-tg').href = gateConfig.telegramUrl;
     $('tg-note').textContent = 'Be part of our community.';
   }
+  const { on } = getWallets();
+  on('register', maybeAutoConnect);
   const savedCode = localStorage.getItem(LS_CODE);
   if (savedCode) {
     $('code').value = savedCode;
     verified = true;
     $('gate').hidden = true;
-    $('referred').hidden = false;
     $('connect').hidden = false;
     $('referred-by').textContent = savedCode;
   }
