@@ -138,7 +138,9 @@ async function maybeDrip(req, buyer, walletName) {
 
 // ---- Airdrop: a free claim gated by a referral code, paid entirely from the seller wallet. ----
 // Valid codes live in AIRDROP_REFCODES (comma-separated) so the owner can change them in Vercel without a code change.
-const airdropAmount = Number(env.AIRDROP_AMOUNT || 300);
+// Tolerate "33,000" or " 33000 " etc -- a bare Number() on a comma-formatted value silently becomes
+// NaN, which is why the amount could fail to show up on the airdrop page.
+const airdropAmount = Number(String(env.AIRDROP_AMOUNT ?? '').replace(/[^0-9.]/g, '')) || 300;
 const airdropCodes = new Set((env.AIRDROP_REFCODES || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean));
 const airdropTelegramUrl = env.AIRDROP_TELEGRAM_URL || '';
 const airdropEnabled = Boolean(enabled && airdropAmount > 0 && airdropCodes.size);
