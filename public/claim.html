@@ -3,11 +3,16 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>FLOAT Sale</title>
+<title>FLOAT Claim</title>
 <link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
 <link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
 <style>
-  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; }
+  :root {
+    color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff;
+    /* Matches airdrop.html's own accent system -- this page is airdrop.html's "parent" page, so it
+       keeps the same purple -> cyan gradient look instead of buy.html's plain white accent. */
+    --grad1:#8b3ff0; --grad2:#22d3ee; --gradient: linear-gradient(90deg, var(--grad1), var(--grad2));
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin:0; color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
@@ -25,18 +30,20 @@
   header a.x:active { transform: scale(.92); }
   .hero { text-align:center; padding:10px 6px 26px; }
   .hero img { width:84px; height:84px; border-radius:20px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:14px; }
+  .claim-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid #6a3fc9; color:#c9a9ff; background:rgba(139,63,240,.12); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:16px; }
   .hero h1 { font-size:1.7rem; margin:0 0 8px; font-weight:800; }
+  .hero h1 .grad { background:var(--gradient); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .hero p { color:var(--muted); margin:0; font-size:.98rem; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
   .card h2 { font-size:1.02rem; margin:0 0 12px; }
   .muted { color:var(--muted); font-size:.92rem; }
   input, select { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
-  input:focus, select:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px rgba(78,123,255,.25); }
+  input:focus, select:focus { outline:none; border-color:var(--grad2); box-shadow:0 0 0 3px rgba(34,211,238,.2); }
   input::placeholder { color:#5b6ca3; }
   button { font:inherit; }
-  button.pill { width:100%; background:var(--accent); color:#0a1335; border:0; border-radius:999px; padding:15px; font-weight:700; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
+  button.pill { width:100%; background:var(--gradient); color:#1a0a33; border:0; border-radius:999px; padding:15px; font-weight:800; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
   button.pill.outline { background:transparent; color:var(--fg); border:1px solid var(--line); }
-  button.pill:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--glow); }
+  button.pill:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--grad2); }
   button.pill:not(:disabled):active { transform:scale(.97); }
   button:disabled { opacity:.45; }
   button.link { background:none; border:0; color:#9ec1ff; font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; }
@@ -93,8 +100,11 @@
 </head>
 <body>
 <!--
-  This page is the plain "connect wallet" half of the airdrop (exact 100% replica of buy.html,
-  frontend only -- no claim/payment backend wired up here yet). It plays the same role for
+  This page is the plain "connect wallet" half of the airdrop. It reuses buy.html's exact
+  connect/quote/sign/submit mechanics untouched (choose an amount, pay with, USD to spend, get
+  quote, approve) -- frontend only, no separate claim/payment backend wired up here yet -- but is
+  themed and worded to match its parent page, airdrop.html (purple -> cyan gradient accent, "claim"
+  instead of "buy"), since this is the free airdrop flow, not a sale. It plays the same role for
   /airdrop.html that buy.html plays for the main sale page (/): with no referral-code or 3-tasks
   gate. It is never linked from the nav — it only exists as the target every wallet's "open in app"
   link on the airdrop page points to. Reaching this page at all already proves someone passed
@@ -105,7 +115,7 @@
 <div id="desktop-block">
   <img src="/assets/float-logo.jpg" alt="FLOAT" />
   <h1>Please use your phone</h1>
-  <p class="muted">FLOAT is built for mobile — you'll need a phone to connect a wallet and buy $FLOAT.</p>
+  <p class="muted">FLOAT is built for mobile — you'll need a phone to connect a wallet and claim $FLOAT.</p>
   <p class="muted">Open this page on your phone's browser to continue.</p>
   <img src="/assets/qr-floatlaunch.png" alt="QR code for www.floatlaunch.live" width="180" height="180" style="border-radius:12px; margin:4px 0;" />
   <p class="muted">Or scan this with your phone's camera.</p>
@@ -119,21 +129,25 @@
     <div class="brand" data-brand="name">FLOAT</div>
     <nav class="menu">
       <a href="https://www.floatlaunch.xyz" data-brand="home-link">Home</a>
-      <a href="/">Sale</a>
+      <a href="/airdrop.html">Airdrop</a>
     </nav>
     <a class="x" href="https://x.com/floatdotxyz" target="_blank" rel="noopener" data-brand="x-link">𝕏</a>
   </header>
 
   <div class="hero">
+    <div class="claim-badge">🎁 CLAIM $FLOAT</div>
     <img src="/assets/float-logo.jpg" alt="FLOAT" />
-    <h1 id="hero-title">Buy $FLOAT</h1>
+    <h1 id="hero-title">Claim <span class="grad">$FLOAT</span></h1>
     <p id="hero-sub" class="muted">Loading…</p>
   </div>
 
-  <!-- Step 1: connect wallet -->
+  <!-- Step 1: connect wallet. The address field is a gate, not a separate option -- same cosmetic,
+       format-only check as the main airdrop/sale gate uses before letting you pick a wallet. -->
   <section id="connect" class="card" hidden>
     <h2>Connect your wallet</h2>
-    <p class="muted">Connect a wallet to buy $FLOAT.</p>
+    <p class="muted" id="connect-note">Connect a wallet to claim $FLOAT.</p>
+    <input id="soladdr" placeholder="Your Solana wallet address" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    <p id="soladdr-note" class="muted" style="display:none; color:#ff8585; margin-top:-8px;">That doesn't look like a valid Solana address.</p>
     <button id="connect-btn" class="pill">Connect Wallet</button>
   </section>
 
@@ -164,7 +178,7 @@
   <section id="done" class="card" hidden>
     <div class="done-badge">
       <div class="tick">✓</div>
-      <h2>Purchase sent!</h2>
+      <h2>Claim sent!</h2>
       <p class="muted" id="done-note"></p>
     </div>
   </section>
@@ -176,7 +190,7 @@
 <div id="wallet-modal" class="modal-backdrop" hidden>
   <div class="modal-panel">
     <div class="modal-head">
-      <h2 id="modal-title">Connect wallet to buy</h2>
+      <h2 id="modal-title">Connect wallet to claim</h2>
       <button id="modal-close" class="modal-close" type="button">✕</button>
     </div>
     <p id="modal-status"></p>
@@ -420,7 +434,25 @@ function maybeAutoConnect() {
   if (found) { autoAttempted = true; connectWallet(found, setStatus); }
 }
 
+// Cosmetic only -- never read or sent anywhere; just something to fill in before picking a wallet.
+// Still checked against the real shape of a Solana address (base58, 32-44 chars) so a random string
+// like "123456" doesn't just sail through -- but this is a format check only, not a lookup of any
+// kind. Same gate index.html uses in front of its own wallet picker.
+const LS_ADDR = 'float_claim_soladdr';
+const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+function requireAddress() {
+  const v = $('soladdr').value.trim();
+  const ok = SOL_ADDR_RE.test(v);
+  $('soladdr').style.borderColor = ok ? '' : '#ff8585';
+  $('soladdr-note').style.display = ok ? 'none' : 'block';
+  if (!ok) { $('soladdr').focus(); return false; }
+  localStorage.setItem(LS_ADDR, v);
+  return true;
+}
+$('soladdr').addEventListener('input', () => { $('soladdr').style.borderColor = ''; $('soladdr-note').style.display = 'none'; });
+
 $('connect-btn').onclick = () => {
+  if (!requireAddress()) return;
   const found = findDetected();
   if (found) { connectWallet(found, setStatus); return; }
   openModal();
@@ -601,14 +633,18 @@ async function waitForConfirmation(sig) {
 
 async function init() {
   const brand = await applyBrand();
-  document.title = `${brand.name} Sale`;
-  $('hero-title').textContent = `Buy ${brand.tokenSymbol}`;
+  document.title = `${brand.name} Claim`;
+  $('hero-title').innerHTML = `Claim <span class="grad">${brand.tokenSymbol}</span>`;
+  $('connect-note').textContent = `Connect a wallet to claim ${brand.tokenSymbol}.`;
+  $('modal-title').textContent = 'Connect wallet to claim';
   try { config = await (await fetch('/api/config')).json(); } catch {}
   $('hero-sub').textContent = config.enabled
     ? `${config.tokensPerSol.toLocaleString()} tokens per 1 SOL · min ${config.minSol} SOL · max ${config.maxSol} SOL`
     : 'The sale is not open yet. Check back soon.';
   if (!config.enabled) return;
   $('connect').hidden = false;
+  const savedAddr = localStorage.getItem(LS_ADDR);
+  if (savedAddr) $('soladdr').value = savedAddr;
   const { on } = getWallets();
   on('register', maybeAutoConnect);
   maybeAutoConnect();

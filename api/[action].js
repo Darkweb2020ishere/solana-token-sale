@@ -154,6 +154,7 @@ const brandConfig = {
   tokenSymbol: env.BRAND_TOKEN_SYMBOL || `$${brandName}`,
   siteUrl: env.BRAND_SITE_URL || 'https://www.floatlaunch.xyz',
   xUrl: env.BRAND_X_URL || 'https://x.com/floatdotxyz',
+  pinnedPostUrl: env.BRAND_PINNED_POST_URL || 'https://x.com/floatdotxyz/status/2115563091723202969',
   colors: {
     bg1: env.BRAND_BG1 || '#060a1f',
     bg2: env.BRAND_BG2 || '#0d1a4a',
