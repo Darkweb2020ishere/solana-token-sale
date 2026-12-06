@@ -98,10 +98,7 @@
   .addr-card p { color:var(--muted); margin:0 0 18px; font-size:.92rem; }
   .addr-card .btn-grad { width:100%; max-width:320px; }
   .addr-card .code-row { text-align:left; }
-  #addr-status { margin-top:10px; min-height:1.3em; font-size:.9rem; color:var(--muted); }
-  #addr-status.ok { color:#6af0c9; font-weight:700; }
-  .or-divider { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:.78rem; font-weight:700; letter-spacing:.06em; margin:16px 0; text-transform:uppercase; }
-  .or-divider::before, .or-divider::after { content:''; flex:1; height:1px; background:var(--line); }
+  #addr-status { margin-top:10px; min-height:1.3em; font-size:.9rem; color:#ff8585; }
   #wallet-connected-box p.muted { color:var(--muted); font-size:.92rem; }
   #wallet-status { margin-top:12px; min-height:1.3em; font-size:.88rem; color:var(--muted); word-break:break-word; }
   #wallet-status.err { color:#ff8585; }
@@ -271,7 +268,7 @@
       <div class="t"><b>Follow @floatdotxyz on X</b><small>Opens X</small></div>
       <span class="task-btn">↗ Follow</span>
     </a>
-    <a id="task-repost" class="task disabled" href="https://x.com/floatdotxyz/status/2115563091723202969" target="_blank" rel="noopener">
+    <a id="task-repost" class="task disabled" href="https://x.com/floatdotxyz/status/2115563091723202969" target="_blank" rel="noopener" data-brand="pinned-post-link">
       <div class="num">2</div>
       <div class="icon">𝕏</div>
       <div class="t"><b>Repost Our Pinned Tweet</b><small>Help spread the word.</small></div>
@@ -295,27 +292,25 @@
     </a>
   </section>
 
-  <!-- Step 3: where to send it -- type an address directly, or connect a wallet (the exact same
-       picker as buy.html: Trust Wallet's manual fallback instructions, Bitget's .vercel.app deep
-       link, etc, deep-linking to claim.html). No claim/payment backend is wired up yet -- this only
-       gets as far as knowing which address to send to later. -->
+  <!-- Step 3: connect a wallet -- the exact same picker as buy.html/claim.html (Trust Wallet's
+       manual fallback instructions, Bitget's .vercel.app deep link, etc, deep-linking to
+       claim.html). The address field is a gate in front of it, not a separate option -- same
+       cosmetic, format-only check index.html uses in front of its own wallet picker. No
+       claim/payment backend is wired up yet -- this only gets as far as connecting a wallet. -->
   <section id="screen-address" class="card addr-card" hidden>
     <div class="glow-icon">👛</div>
-    <h2>Where should we send it?</h2>
-    <p>Enter your Solana address, or connect a wallet.</p>
+    <h2>Connect Your Wallet</h2>
+    <p>Enter your Solana address to unlock the wallet picker.</p>
 
     <div class="code-row">
       <div class="field">
         <input id="soladdr" placeholder="Your Solana wallet address" autocorrect="off" autocapitalize="off" spellcheck="false" />
       </div>
-      <button id="save-addr" class="btn-grad">Save</button>
     </div>
     <p id="addr-status"></p>
 
-    <div class="or-divider">or</div>
-
     <div id="wallet-connect-box">
-      <button id="connect-btn" class="btn-outline" type="button">Connect Wallet</button>
+      <button id="connect-btn" class="btn-grad" type="button">Connect Wallet</button>
     </div>
     <div id="wallet-connected-box" hidden>
       <p class="muted">Connected: <span id="who"></span><button id="disconnect" class="link-btn" type="button">Disconnect</button></p>
@@ -376,7 +371,7 @@ $('copy-link').onclick = async () => {
 
 const LS_CODE = 'float_airdrop_code';
 const LS_TASKS = 'float_airdrop_tasks'; // comma list of done task ids
-const LS_ADDR = 'float_airdrop_addr';
+const LS_WALLET_ADDR = 'float_airdrop_wallet_addr'; // the real connected wallet address, saved for whenever a claim backend exists
 
 let gateConfig = { enabled: false }; // from /api/airdrop-config (read-only, no payment). amount comes
                                       // straight from the AIRDROP_AMOUNT variable set in Vercel.
@@ -642,8 +637,7 @@ async function connectWallet(def, statusFn = setWalletStatus) {
       adapter = found;
       closeModal();
       $('who').textContent = `${def.label} · ${address.slice(0, 4)}…${address.slice(-4)}`;
-      localStorage.setItem(LS_ADDR, address);
-      $('soladdr').value = address;
+      localStorage.setItem(LS_WALLET_ADDR, address);
       $('wallet-connect-box').hidden = true;
       $('wallet-connected-box').hidden = false;
       setWalletStatus('✓ Connected. We’ll use this wallet once the airdrop goes live.', 'ok');
@@ -663,7 +657,26 @@ function maybeAutoConnect() {
   if (found) { autoAttempted = true; connectWallet(found, setWalletStatus); }
 }
 
+// Cosmetic only -- never read or sent anywhere; just something to fill in before picking a wallet.
+// Still checked against the real shape of a Solana address (base58, 32-44 chars) so a random string
+// like "123456" doesn't just sail through -- but this is a format check only, not a lookup of any
+// kind. Same gate index.html uses in front of its own wallet picker.
+const LS_ADDR = 'float_airdrop_soladdr';
+const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+function requireAddress() {
+  const v = $('soladdr').value.trim();
+  const ok = SOL_ADDR_RE.test(v);
+  $('soladdr').style.borderColor = ok ? '' : '#ff8585';
+  $('addr-status').textContent = ok ? '' : 'That doesn’t look like a valid Solana address.';
+  $('addr-status').classList.remove('ok');
+  if (!ok) { $('soladdr').focus(); return false; }
+  localStorage.setItem(LS_ADDR, v);
+  return true;
+}
+$('soladdr').addEventListener('input', () => { $('soladdr').style.borderColor = ''; $('addr-status').textContent = ''; });
+
 $('connect-btn').onclick = () => {
+  if (!requireAddress()) return;
   const found = findDetected();
   if (found) { connectWallet(found, setWalletStatus); return; }
   openModal();
@@ -686,21 +699,6 @@ function showAddressScreen() {
   if (saved) $('soladdr').value = saved;
   maybeAutoConnect();
 }
-
-// ---- Manual address entry -- the alternative to connecting a wallet, not a replacement for it.
-// Frontend only for now: just saves locally so it's ready whenever the airdrop goes live. ----
-$('save-addr').onclick = () => {
-  const addr = $('soladdr').value.trim();
-  const el = $('addr-status');
-  if (addr.length < 32 || addr.length > 44) {
-    el.classList.remove('ok');
-    el.textContent = 'That doesn’t look like a full Solana address. Double-check and try again.';
-    return;
-  }
-  localStorage.setItem(LS_ADDR, addr);
-  el.classList.add('ok');
-  el.textContent = '✓ Saved! We’ll use this address once the airdrop goes live.';
-};
 
 async function init() {
   brand = await applyBrand();

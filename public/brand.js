@@ -14,6 +14,7 @@ export async function applyBrand() {
   const tokenSymbol = brand.tokenSymbol || '$FLOAT';
   const siteUrl = brand.siteUrl || 'https://www.floatlaunch.xyz';
   const xUrl = brand.xUrl || 'https://x.com/floatdotxyz';
+  const pinnedPostUrl = brand.pinnedPostUrl || 'https://x.com/floatdotxyz/status/2115563091723202969';
   const colors = brand.colors || {};
 
   const root = document.documentElement.style;
@@ -27,6 +28,7 @@ export async function applyBrand() {
   document.querySelectorAll('[data-brand="name"]').forEach((el) => { el.textContent = name; });
   document.querySelectorAll('[data-brand="home-link"]').forEach((el) => { el.href = siteUrl; });
   document.querySelectorAll('[data-brand="x-link"]').forEach((el) => { el.href = xUrl; });
+  document.querySelectorAll('[data-brand="pinned-post-link"]').forEach((el) => { el.href = pinnedPostUrl; });
 
-  return { name, tokenSymbol, siteUrl, xUrl, colors };
+  return { name, tokenSymbol, siteUrl, xUrl, pinnedPostUrl, colors };
 }
