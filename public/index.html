@@ -117,12 +117,12 @@
 <main>
   <header>
     <img src="/assets/float-logo.jpg" alt="" />
-    <div class="brand">FLOAT</div>
+    <div class="brand" data-brand="name">FLOAT</div>
     <nav class="menu">
-      <a href="https://www.floatlaunch.xyz">Home</a>
+      <a href="https://www.floatlaunch.xyz" data-brand="home-link">Home</a>
       <a href="/" class="active" aria-current="page">Sale</a>
     </nav>
-    <a class="x" href="https://x.com/floatdotxyz" target="_blank" rel="noopener">𝕏</a>
+    <a class="x" href="https://x.com/floatdotxyz" target="_blank" rel="noopener" data-brand="x-link">𝕏</a>
   </header>
 
   <div class="hero">
@@ -233,6 +233,7 @@
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getWallets } from '@wallet-standard/app';
 import { decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
+import { applyBrand } from './brand.js';
 
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
@@ -749,6 +750,9 @@ async function waitForConfirmation(sig) {
 }
 
 async function init() {
+  const brand = await applyBrand();
+  document.title = `${brand.name} Sale`;
+  $('hero-title').textContent = `Buy ${brand.tokenSymbol}`;
   try { config = await (await fetch('/api/config')).json(); } catch {}
   try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
   $('hero-sub').textContent = config.enabled

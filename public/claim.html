@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>FLOAT Sale</title>
+<link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
+<link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
+<style>
+  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin:0; color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1c3ad6 0%, transparent 60%), linear-gradient(180deg, var(--bg1), var(--bg2));
+    min-height:100vh;
+  }
+  main { max-width:540px; margin:0 auto; padding:18px 16px calc(56px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; gap:10px; padding:6px 2px 18px; flex-wrap:wrap; }
+  header img { width:30px; height:30px; border-radius:8px; }
+  header .brand { font-weight:800; letter-spacing:.04em; font-size:1.05rem; }
+  nav.menu { display:flex; align-items:center; gap:16px; margin-left:auto; }
+  nav.menu a { color:var(--muted); text-decoration:none; font-weight:700; font-size:.9rem; padding-bottom:3px; border-bottom:2px solid transparent; transition: color .15s ease; }
+  nav.menu a.active { color:var(--fg); border-color:var(--accent); }
+  header a.x { width:34px; height:34px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--fg); text-decoration:none; font-weight:700; flex:none; transition: transform .15s ease; }
+  header a.x:active { transform: scale(.92); }
+  .hero { text-align:center; padding:10px 6px 26px; }
+  .hero img { width:84px; height:84px; border-radius:20px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:14px; }
+  .hero h1 { font-size:1.7rem; margin:0 0 8px; font-weight:800; }
+  .hero p { color:var(--muted); margin:0; font-size:.98rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
+  .card h2 { font-size:1.02rem; margin:0 0 12px; }
+  .muted { color:var(--muted); font-size:.92rem; }
+  input, select { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
+  input:focus, select:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px rgba(78,123,255,.25); }
+  input::placeholder { color:#5b6ca3; }
+  button { font:inherit; }
+  button.pill { width:100%; background:var(--accent); color:#0a1335; border:0; border-radius:999px; padding:15px; font-weight:700; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
+  button.pill.outline { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button.pill:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--glow); }
+  button.pill:not(:disabled):active { transform:scale(.97); }
+  button:disabled { opacity:.45; }
+  button.link { background:none; border:0; color:#9ec1ff; font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; }
+  button.link:active { opacity:.6; }
+  .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, background-color .15s ease; }
+  .wallet-tile:active { transform:scale(.94); background-color:#101c47; }
+  .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
+  .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
+  .wallet-tile span { font-size:.74rem; line-height:1.2; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  dt { color:var(--muted); } dd { margin:0; }
+  .mono { font-family:ui-monospace, monospace; word-break:break-all; font-size:.85rem; }
+  #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease; } #status.err { color:#ff8585; }
+  .done-badge { text-align:center; padding:30px 10px; }
+  .done-badge .tick { width:64px; height:64px; border-radius:50%; background:#1d7a4c; display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
+  @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes pop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
+  details.guide { background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
+  details.guide summary { cursor:pointer; font-weight:700; list-style:none; display:flex; align-items:center; justify-content:space-between; }
+  details.guide summary::-webkit-details-marker { display:none; }
+  details.guide summary .arrow { transition:transform .15s; color:var(--muted); }
+  details.guide[open] summary .arrow { transform:rotate(90deg); }
+  details.guide ol { margin:12px 0 4px; padding-left:20px; color:var(--muted); font-size:.92rem; }
+  details.guide li { margin-bottom:8px; }
+  details.guide .warn { margin-top:10px; padding:10px 12px; background:#2a1030; border:1px solid #5a2050; border-radius:10px; color:#ffc1e6; font-size:.86rem; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(4,7,22,.78); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; z-index:50; opacity:0; pointer-events:none; transition: opacity .22s ease; }
+  .modal-backdrop.open { opacity:1; pointer-events:auto; }
+  .modal-panel { background:var(--bg2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); width:100%; max-width:540px; max-height:84vh; overflow:auto; transform:translateY(28px); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .modal-backdrop.open .modal-panel { transform:translateY(0); }
+  .modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .modal-head h2 { margin:0; font-size:1.05rem; }
+  .modal-close { background:none; border:0; color:var(--muted); font-size:1.3rem; line-height:1; padding:4px 6px; transition: transform .12s ease; }
+  .modal-close:active { transform:scale(.9); }
+  #modal-status { min-height:1.4em; font-size:.9rem; color:var(--muted); margin:6px 0 10px; transition: color .2s ease; } #modal-status.err { color:#ff8585; }
+  #desktop-block { display:none; min-height:100vh; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 24px; gap:8px; max-width:420px; margin:0 auto; }
+  #desktop-block img { width:72px; height:72px; border-radius:18px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:12px; }
+  #desktop-block h1 { font-size:1.4rem; margin:0 0 4px; }
+  #desktop-block button { max-width:260px; margin-top:12px; }
+  @media (min-width: 900px) {
+    body > main, #wallet-modal { display:none !important; }
+    #desktop-block { display:flex; }
+  }
+  [hidden] { display:none !important; }
+  a { color:#9ec1ff; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "@solana/web3.js": "https://esm.sh/@solana/web3.js@1.98",
+  "@solana/spl-token": "https://esm.sh/@solana/spl-token@0.4?deps=@solana/web3.js@1.98",
+  "@wallet-standard/app": "https://esm.sh/@wallet-standard/app@1"
+} }
+</script>
+</head>
+<body>
+<!--
+  This page is the plain "connect wallet" half of the airdrop (exact 100% replica of buy.html,
+  frontend only -- no claim/payment backend wired up here yet). It plays the same role for
+  /airdrop.html that buy.html plays for the main sale page (/): with no referral-code or 3-tasks
+  gate. It is never linked from the nav — it only exists as the target every wallet's "open in app"
+  link on the airdrop page points to. Reaching this page at all already proves someone passed
+  that gate on the airdrop page, so there is nothing left here to check or repeat; it goes straight
+  to connecting a wallet (or auto-connects immediately, if a wallet is already detected because this
+  is exactly that wallet's own in-app browser).
+-->
+<div id="desktop-block">
+  <img src="/assets/float-logo.jpg" alt="FLOAT" />
+  <h1>Please use your phone</h1>
+  <p class="muted">FLOAT is built for mobile — you'll need a phone to connect a wallet and buy $FLOAT.</p>
+  <p class="muted">Open this page on your phone's browser to continue.</p>
+  <img src="/assets/qr-floatlaunch.png" alt="QR code for www.floatlaunch.live" width="180" height="180" style="border-radius:12px; margin:4px 0;" />
+  <p class="muted">Or scan this with your phone's camera.</p>
+  <button id="copy-link" class="pill outline">Copy page link</button>
+  <p id="copy-note" class="muted" style="min-height:1.2em;"></p>
+</div>
+
+<main>
+  <header>
+    <img src="/assets/float-logo.jpg" alt="" />
+    <div class="brand" data-brand="name">FLOAT</div>
+    <nav class="menu">
+      <a href="https://www.floatlaunch.xyz" data-brand="home-link">Home</a>
+      <a href="/">Sale</a>
+    </nav>
+    <a class="x" href="https://x.com/floatdotxyz" target="_blank" rel="noopener" data-brand="x-link">𝕏</a>
+  </header>
+
+  <div class="hero">
+    <img src="/assets/float-logo.jpg" alt="FLOAT" />
+    <h1 id="hero-title">Buy $FLOAT</h1>
+    <p id="hero-sub" class="muted">Loading…</p>
+  </div>
+
+  <!-- Step 1: connect wallet -->
+  <section id="connect" class="card" hidden>
+    <h2>Connect your wallet</h2>
+    <p class="muted">Connect a wallet to buy $FLOAT.</p>
+    <button id="connect-btn" class="pill">Connect Wallet</button>
+  </section>
+
+  <!-- Step 2: buy -->
+  <section id="buy" class="card" hidden>
+    <h2>Choose an amount</h2>
+    <p class="muted">Connected: <span id="who"></span><button id="disconnect" class="link">Disconnect</button></p>
+    <label for="pay">Pay with</label>
+    <select id="pay"><option value="">SOL</option></select>
+    <label for="sol" id="amount-label">SOL to spend</label>
+    <input id="sol" inputmode="decimal" placeholder="0.5" autocomplete="off" />
+    <button id="quote" class="pill">Get quote</button>
+
+    <div id="summary" hidden>
+      <h3>You will pay and receive exactly</h3>
+      <dl>
+        <dt>You pay</dt><dd id="s-pay"></dd>
+        <dt>You receive</dt><dd id="s-get"></dd>
+        <dt>Payment goes to</dt><dd id="s-to" class="mono"></dd>
+        <dt>Network fee</dt><dd>0 SOL (paid by the sale)</dd>
+      </dl>
+      <p class="muted" id="s-note">Both transfers happen in one transaction. If either fails, nothing moves.</p>
+      <button id="sign" class="pill">Approve in wallet</button>
+    </div>
+  </section>
+
+  <!-- Done -->
+  <section id="done" class="card" hidden>
+    <div class="done-badge">
+      <div class="tick">✓</div>
+      <h2>Purchase sent!</h2>
+      <p class="muted" id="done-note"></p>
+    </div>
+  </section>
+
+  <p id="status" role="status"></p>
+</main>
+
+<!-- Wallet picker modal: pick a wallet to connect with -->
+<div id="wallet-modal" class="modal-backdrop" hidden>
+  <div class="modal-panel">
+    <div class="modal-head">
+      <h2 id="modal-title">Connect wallet to buy</h2>
+      <button id="modal-close" class="modal-close" type="button">✕</button>
+    </div>
+    <p id="modal-status"></p>
+    <div id="modal-wallet-list" class="grid"></div>
+
+    <details class="guide">
+      <summary>Can't find your wallet here? <span class="arrow">›</span></summary>
+      <p class="muted" style="margin-top:10px;">No problem — you can still buy $FLOAT. Just import your existing wallet into one of the apps above using its recovery phrase or private key:</p>
+      <ol>
+        <li>Install one of the supported wallet apps above from the App Store or Google Play (Phantom is a good default).</li>
+        <li>Open it and choose <b>"I already have a wallet"</b> (sometimes called "Import wallet" or "Restore wallet").</li>
+        <li>Enter your existing 12 or 24-word recovery phrase (or private key, if that's what your wallet gave you) exactly as it was given to you.</li>
+        <li>Your same address will appear automatically — nothing is moved or re-sent.</li>
+      </ol>
+      <p class="warn">Only ever type your recovery phrase or private key into the real wallet app you just installed yourself. Never share it in a chat, website, or with anyone claiming to help you — including people pretending to be FLOAT support.</p>
+    </details>
+  </div>
+</div>
+
+<script type="module">
+import { Connection, VersionedTransaction } from '@solana/web3.js';
+import { getWallets } from '@wallet-standard/app';
+import { decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
+import { applyBrand } from './brand.js';
+
+const $ = (id) => document.getElementById(id);
+const enc = encodeURIComponent;
+// Every wallet's deep link below points back at THIS page (not the gated one), so no matter which
+// wallet opens it, or re-opens it later, it always lands straight on connect — never on a gate.
+const pageUrl = location.origin + location.pathname;
+const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const bytesToB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
+const setModalStatus = (t, err = false) => { $('modal-status').textContent = t; $('modal-status').classList.toggle('err', err); };
+
+$('copy-link').onclick = async () => {
+  const link = 'https://www.floatlaunch.live';
+  try { await navigator.clipboard.writeText(link); $('copy-note').textContent = 'Copied! Send it to your phone.'; }
+  catch { $('copy-note').textContent = link; }
+};
+
+let config = { enabled: false }; // from /api/config (the sale's own backend, untouched)
+let adapter = null;
+let pendingTx = null;
+let pendingPayMint = '';
+let heldTokens = [];
+let solEntry = null; // the wallet's SOL, shaped like a token, when USD values are available
+let connectToken = 0; // bumped to cancel any in-flight "keep asking" connect retry loop
+let unwatchDisconnect = null;
+
+// ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
+// logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
+const WALLETS = [
+  { label: 'Phantom', logo: 'https://cdn.brandfetch.io/idf5VaJxyT/w/400/h/400/theme/dark/icon.jpeg', color: '#ab9ff2', mono: 'PH',
+    match: /phantom/i, legacy: () => window.phantom?.solana,
+    link: (u) => `https://phantom.com/ul/browse/${enc(u)}?ref=${enc(location.origin)}` },
+  { label: 'Solflare', logo: 'https://images.seeklogo.com/logo-png/67/1/solflare-logo-png_seeklogo-678285.png', color: '#fc9a3d', mono: 'SF',
+    match: /solflare/i, legacy: () => window.solflare,
+    link: (u) => `https://solflare.com/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
+  { label: 'Backpack', logo: 'https://cdn.brandfetch.io/ida5TzVjd9/w/400/h/400/theme/dark/icon.jpeg', color: '#e8393a', mono: 'BP',
+    match: /backpack/i, legacy: () => window.backpack,
+    link: (u) => `https://backpack.app/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
+  { label: 'Jupiter', logo: 'https://cdn.brandfetch.io/id83JqmO5V/w/200/h/200/theme/dark/idL8D_UEui.png', color: '#f3ba2f', mono: 'JUP',
+    match: /jupiter/i, legacy: () => null,
+    link: (u) => `jupiter://browse/${enc(u)}` },
+  { label: 'OKX Wallet', logo: 'https://cdn.brandfetch.io/idtn7Q7xkM/w/200/h/200/theme/dark/id-r2j9Fha.png', color: '#1a1a1e', mono: 'OKX',
+    match: /okx/i, legacy: () => window.okxwallet?.solana,
+    link: (u) => `https://web3.okx.com/download?deeplink=${enc('okx://wallet/dapp/url?dappUrl=' + enc(u))}` },
+  { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG',
+    match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana,
+    // Bitget's own in-app phishing list flags the .live domain, so send Bitget specifically to the
+    // same page on the .vercel.app domain instead (same code, just a different, unflagged host).
+    link: (u) => `https://bkcode.vip?action=dapp&url=${u.replace(/^https?:\/\/[^/]+/, 'https://solana-token-sale-delta.vercel.app')}` },
+  { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW',
+    match: /trust/i, legacy: () => window.trustwallet?.solana,
+    link: (u) => `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}`,
+    // Trust's own deep-link handoff (above) is occasionally unreliable and bounces back here
+    // instead of opening the dapp inside Trust. Give people a manual way forward if that happens.
+    deeplinkFallback: 'Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search 🔍 : https://www.floatlaunch.live/claim.html' },
+  { label: 'Coinbase Wallet', logo: 'https://cdn.brandfetch.io/idwDWo4ONQ/w/400/h/400/theme/dark/icon.png', color: '#0052ff', mono: 'CB',
+    match: /coinbase/i, legacy: () => window.coinbaseSolana,
+    link: (u) => `https://go.cb-w.com/dapp?cb_url=${enc(u)}` },
+  { label: 'Nightly', logo: 'https://cdn.brandfetch.io/id8MO3adV8/w/400/h/400/theme/dark/icon.jpeg', color: '#6c4fe0', mono: 'NT',
+    match: /nightly/i, legacy: () => window.nightly?.solana,
+    link: (u) => `https://nightly.app/v1?network=solana&cluster=${config.cluster === 'devnet' ? 'devnet' : 'mainnet'}&url=${enc(u)}` },
+  { label: 'TokenPocket', logo: 'https://cdn.brandfetch.io/id_NwQUfB8/w/200/h/200/theme/dark/idNcRLcvsk.png', color: '#2980fe', mono: 'TP',
+    match: /token\s?pocket/i, legacy: () => window.tokenpocket?.solana,
+    link: (u) => `tpdapp://open?params=${enc(JSON.stringify({ url: u, chain: 'Solana', source: 'sale' }))}` },
+  { label: 'Zerion', logo: 'https://cdn.brandfetch.io/id6BQtj_VW/w/400/h/400/theme/dark/icon.png', color: '#2962ef', mono: 'ZN',
+    match: /zerion/i, legacy: () => window.zerion?.solana,
+    link: (u) => `zerion://browser?url=${enc(u)}` },
+  { label: 'MetaMask', logo: 'https://cdn.brandfetch.io/id6yhu9VjO/w/400/h/400/theme/dark/icon.jpeg', color: '#f6851b', mono: 'MM',
+    match: /metamask/i, legacy: () => null,
+    link: (u) => `https://link.metamask.io/dapp/${u.replace(/^https?:\/\//, '')}` },
+];
+
+// A wallet that connects also tells us the moment it later disconnects (the person revokes access
+// from inside their own wallet app, switches accounts to none, etc). onDisconnect lets us notice that
+// and bring the connect prompt straight back, instead of leaving the page stuck showing a "connected"
+// state that secretly isn't anymore.
+function standardAdapter(w) {
+  let account;
+  return {
+    name: w.name,
+    async connect() {
+      const { accounts } = await w.features['standard:connect'].connect();
+      account = accounts.find((a) => a.chains?.some((c) => c.startsWith('solana:'))) ?? accounts[0];
+      if (!account) throw new Error('The wallet did not return a Solana account');
+      return account.address;
+    },
+    async sign(tx) {
+      const [out] = await w.features['solana:signTransaction'].signTransaction({ account, transaction: tx.serialize(), chain: config.chain });
+      return out.signedTransaction;
+    },
+    async disconnect() { try { await w.features['standard:disconnect']?.disconnect(); } catch {} },
+    onDisconnect(cb) {
+      const events = w.features['standard:events'];
+      if (!events?.on) return () => {};
+      return events.on('change', (props) => { if (props.accounts && props.accounts.length === 0) cb(); });
+    },
+  };
+}
+function legacyAdapter(name, p) {
+  return {
+    name,
+    async connect() { const r = await p.connect(); return (r?.publicKey || p.publicKey).toString(); },
+    async sign(tx) { return (await p.signTransaction(tx)).serialize(); },
+    async disconnect() { try { await p.disconnect?.(); } catch {} },
+    onDisconnect(cb) {
+      if (typeof p.on !== 'function') return () => {};
+      const onDrop = () => cb();
+      const onAccount = (pubkey) => { if (!pubkey) cb(); };
+      p.on('disconnect', onDrop);
+      p.on('accountChanged', onAccount);
+      return () => { try { p.removeListener?.('disconnect', onDrop); p.removeListener?.('accountChanged', onAccount); } catch {} };
+    },
+  };
+}
+function detect(def) {
+  const std = getWallets().get().find((w) => def.match.test(w.name) && 'standard:connect' in w.features && 'solana:signTransaction' in w.features);
+  if (std) return standardAdapter(std);
+  const p = def.legacy();
+  if (p?.signTransaction && p?.connect) return legacyAdapter(def.label, p);
+  return null;
+}
+
+function walletTile(def, onClick) {
+  const b = document.createElement('button');
+  b.className = 'wallet-tile';
+  const img = document.createElement('img');
+  img.src = def.logo; img.alt = def.label; img.loading = 'lazy';
+  img.onerror = () => {
+    const badge = document.createElement('div');
+    badge.className = 'badge'; badge.style.background = def.color; badge.textContent = def.mono;
+    img.replaceWith(badge);
+  };
+  const span = document.createElement('span');
+  span.textContent = def.label;
+  b.append(img, span);
+  b.onclick = onClick;
+  return b;
+}
+
+function openModal() {
+  connectToken++; // picking from the list (even re-picking) supersedes any wallet's retry loop in flight
+  setModalStatus('');
+  const list = $('modal-wallet-list');
+  list.replaceChildren();
+  for (const def of WALLETS) {
+    list.append(walletTile(def, () => connectWallet(def, setModalStatus)));
+  }
+  const m = $('wallet-modal');
+  m.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
+}
+function closeModal() {
+  const m = $('wallet-modal');
+  m.classList.remove('open');
+  setTimeout(() => { m.hidden = true; }, 220);
+}
+$('modal-close').onclick = closeModal;
+$('wallet-modal').addEventListener('click', (e) => { if (e.target === $('wallet-modal')) closeModal(); });
+
+function findDetected() { return WALLETS.find((def) => detect(def)); }
+
+function armDisconnectWatch(found, def) {
+  unwatchDisconnect?.();
+  unwatchDisconnect = found.onDisconnect?.(() => handleDropped(def)) || null;
+}
+function handleDropped(def) {
+  unwatchDisconnect?.(); unwatchDisconnect = null;
+  adapter = pendingTx = null;
+  $('summary').hidden = true;
+  $('buy').hidden = true;
+  $('connect').hidden = false;
+  setStatus('Your wallet disconnected. Asking it to reconnect…', true);
+  connectWallet(def, setStatus);
+}
+
+// Connecting only tells us which address to buy with. Nothing is paid or signed here — that happens
+// after the person picks an amount and gets a quote, same as the sale always worked. If the wallet's
+// approval prompt is cancelled, we don't give up: we keep asking again until it's approved, or the
+// person picks a different wallet from the list.
+async function connectWallet(def, statusFn = setStatus) {
+  const found = detect(def);
+  if (!found) {
+    if (def.deeplinkFallback) {
+      statusFn(def.deeplinkFallback);
+      setTimeout(() => { location.href = def.link(pageUrl); }, 50);
+    } else {
+      location.href = def.link(pageUrl);
+    }
+    return;
+  }
+  const myToken = ++connectToken;
+  while (connectToken === myToken) {
+    try {
+      statusFn(`Waiting for ${def.label} approval…`);
+      const address = await found.connect();
+      adapter = found;
+      closeModal();
+      $('who').textContent = `${def.label} · ${address.slice(0, 4)}…${address.slice(-4)}`;
+      $('who').dataset.address = address;
+      $('connect').hidden = true;
+      $('buy').hidden = false;
+      setStatus(''); setModalStatus('');
+      armDisconnectWatch(found, def);
+      loadTokens(address);
+      return;
+    } catch (e) {
+      statusFn(`${def.label} needs your approval to continue — asking again…`, true);
+      await new Promise((r) => setTimeout(r, 1400));
+    }
+  }
+}
+
+let autoAttempted = false;
+function maybeAutoConnect() {
+  if (autoAttempted) return;
+  const found = findDetected();
+  if (found) { autoAttempted = true; connectWallet(found, setStatus); }
+}
+
+$('connect-btn').onclick = () => {
+  const found = findDetected();
+  if (found) { connectWallet(found, setStatus); return; }
+  openModal();
+};
+
+$('disconnect').onclick = async () => {
+  connectToken++; // cancel any retry loop
+  unwatchDisconnect?.(); unwatchDisconnect = null;
+  await adapter?.disconnect();
+  adapter = pendingTx = null;
+  $('buy').hidden = true; $('summary').hidden = true; $('connect').hidden = false;
+  autoAttempted = false;
+  setStatus('');
+  maybeAutoConnect(); // don't leave the page disconnected — ask again right away
+};
+
+// ---- Buy (amount, quote, sign, submit) — same calls the sale page has always used ----
+const usd = (v) => (v > 0 && v < 0.01 ? '<$0.01' : v.toLocaleString(undefined, { style: 'currency', currency: 'USD' }));
+const shortBal = (raw, decimals) => {
+  const [w, f = ''] = formatUnits(BigInt(raw), decimals).split('.');
+  return f ? `${w}.${f.slice(0, 4)}`.replace(/\.$/, '') : w;
+};
+const holdings = () => [...(solEntry ? [solEntry] : []), ...heldTokens];
+const current = () => holdings().find((x) => x.mint === $('pay').value) || null;
+const priced = (t) => Boolean(t && t.usdPrice > 0);
+const valueOf = (t) => (priced(t) ? (Number(t.amount) / 10 ** t.decimals) * t.usdPrice : -1);
+
+async function loadTokens(address) {
+  const sel = $('pay');
+  sel.replaceChildren(new Option('SOL', ''));
+  heldTokens = []; solEntry = null;
+  updateLabel();
+  if (!config.swapEnabled) return;
+  try {
+    const data = await (await fetch(`/api/tokens?owner=${enc(address)}`)).json();
+    heldTokens = (data.tokens || []).map((t) => ({ ...t, usdValue: valueOf(t) }));
+    if (data.usd && data.sol) solEntry = { mint: '', symbol: 'SOL', decimals: 9, amount: data.sol.lamports, usdPrice: data.sol.usdPrice };
+    const list = holdings().map((t) => ({ ...t, usdValue: valueOf(t) })).sort((a, b) => b.usdValue - a.usdValue);
+    sel.replaceChildren();
+    for (const t of list) {
+      const worth = priced(t) ? usd(t.usdValue) : 'no price';
+      const thin = priced(t) && t.liquidity != null && t.liquidity < 10000 ? ' · low liquidity' : '';
+      sel.append(new Option(`${t.symbol} · ${worth}${thin} · ${shortBal(t.amount, t.decimals)} held`, t.mint));
+    }
+    if (!list.length) sel.append(new Option('SOL', ''));
+    if (solEntry?.usdPrice) {
+      const p = solEntry.usdPrice;
+      $('hero-sub').textContent += ` (about ${usd(config.minSol * p)} to ${usd(config.maxSol * p)})`;
+    }
+    updateLabel();
+  } catch { sel.replaceChildren(new Option('SOL', '')); updateLabel(); /* SOL only */ }
+}
+
+function updateLabel() {
+  const t = current();
+  const inUsd = priced(t);
+  $('amount-label').textContent = inUsd ? 'USD to spend' : `${t ? t.symbol : 'SOL'} to spend`;
+  $('sol').placeholder = inUsd ? '10' : (t ? '1000' : '0.5');
+  $('summary').hidden = true; pendingTx = null;
+}
+$('pay').onchange = updateLabel;
+
+$('quote').onclick = async () => {
+  $('summary').hidden = true; pendingTx = null;
+  try {
+    setStatus('Preparing your purchase…');
+    const address = $('who').dataset.address;
+    const payMint = $('pay').value;
+    const token = holdings().find((x) => x.mint === payMint);
+    const inUsd = priced(token);
+    const amountField = inUsd ? { usd: $('sol').value } : (payMint ? { amount: $('sol').value } : { sol: $('sol').value });
+    const body = payMint ? { buyer: address, payMint, wallet: adapter?.name, ...amountField } : { buyer: address, wallet: adapter?.name, ...amountField };
+    const worth = (units, decimals) => (inUsd ? ` (about ${usd((Number(units) / 10 ** decimals) * token.usdPrice)})` : '');
+    const res = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not get a quote');
+    if (data.drip) await waitForTopUp(data.drip);
+    const tx = VersionedTransaction.deserialize(b64ToBytes(data.transaction));
+    const ctx = { seller: pk(config.seller), receiver: pk(config.receiver), mint: pk(config.mint) };
+
+    if (!payMint) {
+      const d = decodePurchase(tx, ctx);
+      if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+      $('s-pay').textContent = `${formatUnits(d.lamports, 9)} SOL${worth(d.lamports, 9)}`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-note').textContent = 'Both transfers happen in one transaction. If either fails, nothing moves.';
+    } else if (data.testNoSwap) {
+      // TEMPORARY TEST MODE -- Phantom only. See the matching branch in /api/quote and the long
+      // comment on buildDirectTokenPurchase in purchase.js.
+      setStatus('Verifying the transaction…');
+      let payProgram = null;
+      for (const url of config.publicRpcs) {
+        try {
+          const mintInfo = await new Connection(url, 'confirmed').getAccountInfo(pk(payMint));
+          if (!mintInfo) throw new Error('Token not found');
+          payProgram = mintInfo.owner; break;
+        } catch { /* try the next RPC */ }
+      }
+      if (!payProgram) throw new Error('Could not verify the transaction in your browser. Please try again in a moment.');
+      const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram });
+      if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+      $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-note').textContent = `TEST MODE (Phantom): your ${token.symbol} goes directly to the sale, no swap. Both transfers happen in one transaction. If either fails, nothing moves.`;
+      pendingPayMint = payMint;
+    } else {
+      setStatus('Verifying the transaction…');
+      let tables = null, payProgram = null;
+      for (const url of config.publicRpcs) {
+        try {
+          const rpc = new Connection(url, 'confirmed');
+          const [t, mintInfo] = await Promise.all([loadLookupTables(rpc, tableKeys(tx)), rpc.getAccountInfo(pk(payMint))]);
+          if (!mintInfo) throw new Error('Token not found');
+          tables = t; payProgram = mintInfo.owner; break;
+        } catch { /* try the next RPC */ }
+      }
+      if (!tables) throw new Error('Could not verify the transaction in your browser. Please try again in a moment.');
+      const d = decodeTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram }, tables);
+      if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+      $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-note').textContent = `Your ${token.symbol} is swapped to SOL (at least ${formatUnits(BigInt(data.minOutLamports), 9)} SOL guaranteed) and the tokens are delivered in the same transaction. If anything fails, nothing moves.`;
+      pendingPayMint = payMint;
+    }
+    if (data.dripSkipped) $('s-note').textContent += ` No gas top-up was sent: ${data.dripSkipped}.`;
+    if (data.drip) $('s-note').textContent += ` We also sent ${formatUnits(BigInt(data.dripLamports), 9)} SOL to your wallet so your wallet app can approve this. It is yours to keep.`;
+    pendingTx = tx;
+    $('s-to').textContent = config.receiver;
+    $('summary').hidden = false;
+    setStatus('Check the details, then approve in your wallet. Valid for about 90 seconds.');
+  } catch (e) { setStatus(e.message, true); }
+};
+
+$('sign').onclick = async () => {
+  if (!pendingTx) return;
+  try {
+    $('sign').disabled = true;
+    setStatus('Approve the transaction in your wallet…');
+    const signed = await adapter.sign(pendingTx);
+    setStatus('Submitting…');
+    const res = await fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed), payMint: $('pay').value || undefined, wallet: adapter?.name }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Submit failed');
+    $('summary').hidden = true; pendingTx = null;
+    await waitForConfirmation(data.signature);
+  } catch (e) { setStatus(e.message || 'Signing was cancelled', true); }
+  finally { $('sign').disabled = false; }
+};
+
+async function waitForTopUp(sig) {
+  setStatus('Getting your wallet ready (a one-time, free top-up)…');
+  for (let i = 0; i < 25; i++) {
+    const { status } = await (await fetch(`/api/status?sig=${enc(sig)}`)).json();
+    if (status === 'confirmed' || status === 'finalized') return;
+    if (status === 'failed') break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error('Getting your wallet ready took too long. Please tap Get quote again.');
+}
+
+async function waitForConfirmation(sig) {
+  const suffix = config.cluster === 'devnet' ? '?cluster=devnet' : '';
+  const link = `https://solscan.io/tx/${sig}${suffix}`;
+  for (let i = 0; i < 40; i++) {
+    setStatus('Confirming…');
+    const { status } = await (await fetch(`/api/status?sig=${enc(sig)}`)).json();
+    if (status === 'confirmed' || status === 'finalized') {
+      $('buy').hidden = true;
+      $('done-note').innerHTML = `Done. Your tokens are in your wallet. <a href="${link}" target="_blank" rel="noopener">View transaction</a>`;
+      $('done').hidden = false;
+      return setStatus('');
+    }
+    if (status === 'failed') return setStatus(`The transaction failed, nothing was taken. ${link}`, true);
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  setStatus(`Still confirming. Check here: ${link}`);
+}
+
+async function init() {
+  const brand = await applyBrand();
+  document.title = `${brand.name} Sale`;
+  $('hero-title').textContent = `Buy ${brand.tokenSymbol}`;
+  try { config = await (await fetch('/api/config')).json(); } catch {}
+  $('hero-sub').textContent = config.enabled
+    ? `${config.tokensPerSol.toLocaleString()} tokens per 1 SOL · min ${config.minSol} SOL · max ${config.maxSol} SOL`
+    : 'The sale is not open yet. Check back soon.';
+  if (!config.enabled) return;
+  $('connect').hidden = false;
+  const { on } = getWallets();
+  on('register', maybeAutoConnect);
+  maybeAutoConnect();
+}
+init();
+</script>
+</body>
+</html>
