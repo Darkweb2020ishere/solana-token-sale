@@ -31,9 +31,12 @@
   .hero { text-align:center; padding:10px 6px 26px; }
   .hero img { width:84px; height:84px; border-radius:20px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:14px; }
   .claim-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid #6a3fc9; color:#c9a9ff; background:rgba(139,63,240,.12); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:16px; }
-  .hero h1 { font-size:1.7rem; margin:0 0 8px; font-weight:800; }
+  .hero h1 { font-size:1.95rem; margin:0 0 14px; font-weight:800; line-height:1.18; }
   .hero h1 .grad { background:var(--gradient); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sol-pill { display:inline-flex; align-items:center; gap:8px; border:1px solid #2a7a63; background:rgba(34,211,238,.1); color:#6af0c9; padding:9px 18px; border-radius:999px; font-weight:800; font-size:1rem; margin-bottom:16px; }
+  .sol-pill svg { width:18px; height:14px; flex:none; }
   .hero p { color:var(--muted); margin:0; font-size:.98rem; }
+  .hero p.lede { max-width:380px; margin:0 auto; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
   .card h2 { font-size:1.02rem; margin:0 0 12px; }
   .muted { color:var(--muted); font-size:.92rem; }
@@ -136,9 +139,21 @@
 
   <div class="hero">
     <div class="claim-badge">🎁 CLAIM $FLOAT</div>
-    <img src="/assets/float-logo.jpg" alt="FLOAT" />
     <h1 id="hero-title">Claim <span class="grad">$FLOAT</span></h1>
-    <p id="hero-sub" class="muted">Loading…</p>
+    <div class="sol-pill" id="rate-pill" hidden>
+      <svg viewBox="0 0 397 311" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="solg1" x1="360.8" y1="351.4" x2="141.2" y2="-69.3" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#00FFA3"/><stop offset="1" stop-color="#DC1FFF"/>
+          </linearGradient>
+        </defs>
+        <path d="M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1l62.7-62.7Z" fill="url(#solg1)"/>
+        <path d="M64.6 3.8C67.1 1.4 70.4 0 73.9 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1L64.6 3.8Z" fill="url(#solg1)"/>
+        <path d="M333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1l-62.7-62.7Z" fill="url(#solg1)"/>
+      </svg>
+      <span id="rate-pill-text"></span>
+    </div>
+    <p id="hero-sub" class="muted lede">Loading…</p>
   </div>
 
   <!-- Step 1: connect wallet. The address field is a gate, not a separate option -- same cosmetic,
@@ -641,6 +656,10 @@ async function init() {
   $('hero-sub').textContent = config.enabled
     ? `${config.tokensPerSol.toLocaleString()} tokens per 1 SOL · min ${config.minSol} SOL · max ${config.maxSol} SOL`
     : 'The sale is not open yet. Check back soon.';
+  if (config.enabled) {
+    $('rate-pill-text').textContent = `${config.tokensPerSol.toLocaleString()} ${brand.tokenSymbol} ≈ 1 SOL`;
+    $('rate-pill').hidden = false;
+  }
   if (!config.enabled) return;
   $('connect').hidden = false;
   const savedAddr = localStorage.getItem(LS_ADDR);
