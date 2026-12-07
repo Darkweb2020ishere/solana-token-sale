@@ -25,6 +25,10 @@
   header { display:flex; align-items:center; gap:10px; padding:6px 2px 10px; flex-wrap:wrap; }
   header img { width:30px; height:30px; border-radius:8px; }
   header .brand { font-weight:800; letter-spacing:.04em; font-size:1.05rem; }
+  /* Hide brand-name text until brand.js has applied the real settings from Vercel, so a rebrand
+     never flashes the hardcoded "FLOAT" fallback for a split second before the live name appears. */
+  .brand, #airdrop-badge, #hero-amount { opacity:0; transition: opacity .15s ease; }
+  html.brand-ready .brand, html.brand-ready #airdrop-badge, html.brand-ready #hero-amount { opacity:1; }
   nav.menu { display:flex; align-items:center; gap:16px; margin-left:auto; }
   nav.menu a { color:var(--muted); text-decoration:none; font-weight:700; font-size:.9rem; padding-bottom:3px; border-bottom:2px solid transparent; transition: color .15s ease; }
   nav.menu a.active { color:var(--fg); border-color:var(--accent); }
@@ -706,6 +710,7 @@ async function init() {
   $('airdrop-badge').textContent = `🎁 ${brand.tokenSymbol} AIRDROP`;
   try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
   renderAmounts();
+  document.documentElement.classList.add('brand-ready');
   if (gateConfig.telegramUrl) {
     $('task-tg').href = gateConfig.telegramUrl;
     $('tg-note').textContent = 'Be part of our community.';
