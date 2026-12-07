@@ -18,6 +18,10 @@
   header { display:flex; align-items:center; gap:10px; padding:6px 2px 18px; flex-wrap:wrap; }
   header img { width:30px; height:30px; border-radius:8px; }
   header .brand { font-weight:800; letter-spacing:.04em; font-size:1.05rem; }
+  /* Hide brand-name text until brand.js has applied the real settings from Vercel, so a rebrand
+     never flashes the hardcoded "FLOAT" fallback for a split second before the live name appears. */
+  .brand, #hero-title { opacity:0; transition: opacity .15s ease; }
+  html.brand-ready .brand, html.brand-ready #hero-title { opacity:1; }
   nav.menu { display:flex; align-items:center; gap:16px; margin-left:auto; }
   nav.menu a { color:var(--muted); text-decoration:none; font-weight:700; font-size:.9rem; padding-bottom:3px; border-bottom:2px solid transparent; transition: color .15s ease; }
   nav.menu a.active { color:var(--fg); border-color:var(--accent); }
@@ -753,6 +757,7 @@ async function init() {
   const brand = await applyBrand();
   document.title = `${brand.name} Sale`;
   $('hero-title').textContent = `Buy ${brand.tokenSymbol}`;
+  document.documentElement.classList.add('brand-ready');
   try { config = await (await fetch('/api/config')).json(); } catch {}
   try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
   $('hero-sub').textContent = config.enabled
