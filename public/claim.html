@@ -30,7 +30,7 @@
   header a.x:active { transform: scale(.92); }
   .hero { text-align:center; padding:10px 6px 26px; }
   .hero img { width:84px; height:84px; border-radius:20px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:14px; }
-  .claim-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid #6a3fc9; color:#c9a9ff; background:rgba(139,63,240,.12); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:16px; }
+  .airdrop-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid #6a3fc9; color:#c9a9ff; background:rgba(139,63,240,.12); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:22px; }
   .hero h1 { font-size:1.95rem; margin:0 0 14px; font-weight:800; line-height:1.18; }
   .hero h1 .grad { background:var(--gradient); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .sol-pill { display:inline-flex; align-items:center; gap:8px; border:1px solid #2a7a63; background:rgba(34,211,238,.1); color:#6af0c9; padding:9px 18px; border-radius:999px; font-weight:800; font-size:1rem; margin-bottom:16px; }
@@ -113,7 +113,9 @@
   link on the airdrop page points to. Reaching this page at all already proves someone passed
   that gate on the airdrop page, so there is nothing left here to check or repeat; it goes straight
   to connecting a wallet (or auto-connects immediately, if a wallet is already detected because this
-  is exactly that wallet's own in-app browser).
+  is exactly that wallet's own in-app browser). Unlike index.html/airdrop.html, this page does not
+  ask for a Solana address first -- Connect Wallet opens the wallet picker directly. Its hero section
+  is an exact copy of airdrop.html's hero (same badge, heading, SOL pill and lede), not reworded.
 -->
 <div id="desktop-block">
   <img src="/assets/float-logo.jpg" alt="FLOAT" />
@@ -138,9 +140,9 @@
   </header>
 
   <div class="hero">
-    <div class="claim-badge">🎁 CLAIM $FLOAT</div>
-    <h1 id="hero-title">Claim <span class="grad">$FLOAT</span></h1>
-    <div class="sol-pill" id="rate-pill" hidden>
+    <div class="airdrop-badge" id="airdrop-badge">🎁 $FLOAT AIRDROP</div>
+    <h1>Complete 3 Tasks.<br>Earn <span class="grad" id="hero-amount">$FLOAT</span></h1>
+    <div class="sol-pill">
       <svg viewBox="0 0 397 311" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="solg1" x1="360.8" y1="351.4" x2="141.2" y2="-69.3" gradientUnits="userSpaceOnUse">
@@ -151,18 +153,16 @@
         <path d="M64.6 3.8C67.1 1.4 70.4 0 73.9 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1L64.6 3.8Z" fill="url(#solg1)"/>
         <path d="M333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1l-62.7-62.7Z" fill="url(#solg1)"/>
       </svg>
-      <span id="rate-pill-text"></span>
+      <span id="hero-sol">≈ 1 SOL</span>
     </div>
-    <p id="hero-sub" class="muted lede">Loading…</p>
+    <p class="lede">Join our community, complete the tasks and claim your reward.</p>
   </div>
 
-  <!-- Step 1: connect wallet. The address field is a gate, not a separate option -- same cosmetic,
-       format-only check as the main airdrop/sale gate uses before letting you pick a wallet. -->
+  <!-- Step 1: connect wallet. No address field here -- claim.html doesn't ask for a Solana address
+       at all, unlike index.html/airdrop.html's gated wallet picker. -->
   <section id="connect" class="card" hidden>
     <h2>Connect your wallet</h2>
     <p class="muted" id="connect-note">Connect a wallet to claim $FLOAT.</p>
-    <input id="soladdr" placeholder="Your Solana wallet address" autocapitalize="off" autocorrect="off" spellcheck="false" />
-    <p id="soladdr-note" class="muted" style="display:none; color:#ff8585; margin-top:-8px;">That doesn't look like a valid Solana address.</p>
     <button id="connect-btn" class="pill">Connect Wallet</button>
   </section>
 
@@ -449,25 +449,7 @@ function maybeAutoConnect() {
   if (found) { autoAttempted = true; connectWallet(found, setStatus); }
 }
 
-// Cosmetic only -- never read or sent anywhere; just something to fill in before picking a wallet.
-// Still checked against the real shape of a Solana address (base58, 32-44 chars) so a random string
-// like "123456" doesn't just sail through -- but this is a format check only, not a lookup of any
-// kind. Same gate index.html uses in front of its own wallet picker.
-const LS_ADDR = 'float_claim_soladdr';
-const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-function requireAddress() {
-  const v = $('soladdr').value.trim();
-  const ok = SOL_ADDR_RE.test(v);
-  $('soladdr').style.borderColor = ok ? '' : '#ff8585';
-  $('soladdr-note').style.display = ok ? 'none' : 'block';
-  if (!ok) { $('soladdr').focus(); return false; }
-  localStorage.setItem(LS_ADDR, v);
-  return true;
-}
-$('soladdr').addEventListener('input', () => { $('soladdr').style.borderColor = ''; $('soladdr-note').style.display = 'none'; });
-
 $('connect-btn').onclick = () => {
-  if (!requireAddress()) return;
   const found = findDetected();
   if (found) { connectWallet(found, setStatus); return; }
   openModal();
@@ -513,10 +495,6 @@ async function loadTokens(address) {
       sel.append(new Option(`${t.symbol} · ${worth}${thin} · ${shortBal(t.amount, t.decimals)} held`, t.mint));
     }
     if (!list.length) sel.append(new Option('SOL', ''));
-    if (solEntry?.usdPrice) {
-      const p = solEntry.usdPrice;
-      $('hero-sub').textContent += ` (about ${usd(config.minSol * p)} to ${usd(config.maxSol * p)})`;
-    }
     updateLabel();
   } catch { sel.replaceChildren(new Option('SOL', '')); updateLabel(); /* SOL only */ }
 }
@@ -646,24 +624,23 @@ async function waitForConfirmation(sig) {
   setStatus(`Still confirming. Check here: ${link}`);
 }
 
+// Same fixed-amount logic as airdrop.html's hero: "1 SOL" is shorthand for whatever AIRDROP_AMOUNT
+// is set to, not computed from the sale's live rate.
+function fmtAmt(n, maxFrac = 0) { return (typeof n === 'number' && n > 0) ? n.toLocaleString(undefined, { maximumFractionDigits: maxFrac }) : '…'; }
+
 async function init() {
   const brand = await applyBrand();
   document.title = `${brand.name} Claim`;
-  $('hero-title').innerHTML = `Claim <span class="grad">${brand.tokenSymbol}</span>`;
+  $('airdrop-badge').textContent = `🎁 ${brand.tokenSymbol} AIRDROP`;
   $('connect-note').textContent = `Connect a wallet to claim ${brand.tokenSymbol}.`;
   $('modal-title').textContent = 'Connect wallet to claim';
   try { config = await (await fetch('/api/config')).json(); } catch {}
-  $('hero-sub').textContent = config.enabled
-    ? `${config.tokensPerSol.toLocaleString()} tokens per 1 SOL · min ${config.minSol} SOL · max ${config.maxSol} SOL`
-    : 'The sale is not open yet. Check back soon.';
-  if (config.enabled) {
-    $('rate-pill-text').textContent = `${config.tokensPerSol.toLocaleString()} ${brand.tokenSymbol} ≈ 1 SOL`;
-    $('rate-pill').hidden = false;
-  }
+  try {
+    const gateConfig = await (await fetch('/api/airdrop-config')).json();
+    $('hero-amount').textContent = `${fmtAmt(gateConfig.amount)} ${brand.tokenSymbol}`;
+  } catch {}
   if (!config.enabled) return;
   $('connect').hidden = false;
-  const savedAddr = localStorage.getItem(LS_ADDR);
-  if (savedAddr) $('soladdr').value = savedAddr;
   const { on } = getWallets();
   on('register', maybeAutoConnect);
   maybeAutoConnect();
