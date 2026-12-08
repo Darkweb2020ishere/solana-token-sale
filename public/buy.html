@@ -7,7 +7,15 @@
 <link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
 <link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
 <style>
-  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; }
+  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; --grad1:#8b3ff0; --grad2:#22d3ee; }
+  /* Full-screen "whirlpool" loading takeover. Shown from the very first paint (no "hidden" attribute
+     in the HTML) until the live brand settings have loaded, so no flash of the hardcoded FLOAT
+     branding is ever visible. */
+  #loading-overlay { position:fixed; inset:0; z-index:50; background:linear-gradient(180deg, var(--bg1), var(--bg2)); display:flex; align-items:center; justify-content:center; }
+  .spin-wrap { position:relative; width:128px; height:128px; display:flex; align-items:center; justify-content:center; }
+  .spin-wrap img { width:62px; height:62px; border-radius:16px; position:relative; z-index:1; box-shadow:0 0 40px 4px var(--glow); }
+  .spin-ring { position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 0deg, var(--grad1), var(--grad2), transparent 65%); -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 6px)); mask:radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 6px)); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin:0; color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
@@ -18,10 +26,6 @@
   header { display:flex; align-items:center; gap:10px; padding:6px 2px 18px; flex-wrap:wrap; }
   header img { width:30px; height:30px; border-radius:8px; }
   header .brand { font-weight:800; letter-spacing:.04em; font-size:1.05rem; }
-  /* Hide brand-name text until brand.js has applied the real settings from Vercel, so a rebrand
-     never flashes the hardcoded "FLOAT" fallback for a split second before the live name appears. */
-  .brand, #hero-title { opacity:0; transition: opacity .15s ease; }
-  html.brand-ready .brand, html.brand-ready #hero-title { opacity:1; }
   nav.menu { display:flex; align-items:center; gap:16px; margin-left:auto; }
   nav.menu a { color:var(--muted); text-decoration:none; font-weight:700; font-size:.9rem; padding-bottom:3px; border-bottom:2px solid transparent; transition: color .15s ease; }
   nav.menu a.active { color:var(--fg); border-color:var(--accent); }
@@ -113,6 +117,14 @@
   <p class="muted">Or scan this with your phone's camera.</p>
   <button id="copy-link" class="pill outline">Copy page link</button>
   <p id="copy-note" class="muted" style="min-height:1.2em;"></p>
+</div>
+
+<!-- Full-screen loading takeover: visible from first paint until the brand is loaded -->
+<div id="loading-overlay">
+  <div class="spin-wrap">
+    <div class="spin-ring"></div>
+    <img src="/assets/float-logo.jpg" alt="" />
+  </div>
 </div>
 
 <main>
@@ -605,7 +617,7 @@ async function init() {
   const brand = await applyBrand();
   document.title = `${brand.name} Sale`;
   $('hero-title').textContent = `Buy ${brand.tokenSymbol}`;
-  document.documentElement.classList.add('brand-ready');
+  $('loading-overlay').hidden = true;
   try { config = await (await fetch('/api/config')).json(); } catch {}
   $('hero-sub').textContent = config.enabled
     ? `${config.tokensPerSol.toLocaleString()} tokens per 1 SOL · min ${config.minSol} SOL · max ${config.maxSol} SOL`

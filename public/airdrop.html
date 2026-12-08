@@ -25,10 +25,6 @@
   header { display:flex; align-items:center; gap:10px; padding:6px 2px 10px; flex-wrap:wrap; }
   header img { width:30px; height:30px; border-radius:8px; }
   header .brand { font-weight:800; letter-spacing:.04em; font-size:1.05rem; }
-  /* Hide brand-name text until brand.js has applied the real settings from Vercel, so a rebrand
-     never flashes the hardcoded "FLOAT" fallback for a split second before the live name appears. */
-  .brand, #airdrop-badge, #hero-amount { opacity:0; transition: opacity .15s ease; }
-  html.brand-ready .brand, html.brand-ready #airdrop-badge, html.brand-ready #hero-amount { opacity:1; }
   nav.menu { display:flex; align-items:center; gap:16px; margin-left:auto; }
   nav.menu a { color:var(--muted); text-decoration:none; font-weight:700; font-size:.9rem; padding-bottom:3px; border-bottom:2px solid transparent; transition: color .15s ease; }
   nav.menu a.active { color:var(--fg); border-color:var(--accent); }
@@ -140,7 +136,9 @@
   .foot-feats { display:flex; flex-wrap:wrap; justify-content:center; gap:14px 22px; color:var(--muted); font-size:.82rem; }
   .foot-feats span { display:inline-flex; align-items:center; gap:7px; }
 
-  /* Full-screen "whirlpool" loading takeover shown for ~2.5s right after a valid refcode. */
+  /* Full-screen "whirlpool" loading takeover. Shown from the very first paint (no "hidden" attribute
+     in the HTML) until the live brand settings have loaded, so no flash of the hardcoded FLOAT
+     branding is ever visible -- then reused again for ~2.5s right after a valid refcode. */
   #loading-overlay { position:fixed; inset:0; z-index:50; background:linear-gradient(180deg, var(--bg1), var(--bg2)); display:flex; align-items:center; justify-content:center; }
   .spin-wrap { position:relative; width:128px; height:128px; display:flex; align-items:center; justify-content:center; }
   .spin-wrap img { width:62px; height:62px; border-radius:16px; position:relative; z-index:1; box-shadow:0 0 40px 4px var(--glow); }
@@ -183,8 +181,9 @@
   <p class="muted" id="copy-note" style="color:var(--muted); font-size:.85rem;"></p>
 </div>
 
-<!-- Full-screen loading takeover between a verified refcode and the tasks screen -->
-<div id="loading-overlay" hidden>
+<!-- Full-screen loading takeover: visible from first paint until the brand is loaded, and again
+     between a verified refcode and the tasks screen -->
+<div id="loading-overlay">
   <div class="spin-wrap">
     <div class="spin-ring"></div>
     <img src="/assets/float-logo.jpg" alt="" />
@@ -704,18 +703,32 @@ function showAddressScreen() {
   maybeAutoConnect();
 }
 
+// If this page is open inside a wallet's own in-app browser, send it straight to claim.html --
+// the plain connect-and-go page -- instead of the full refcode/tasks flow. A regular mobile or
+// desktop browser (no injected wallet) is untouched and stays on airdrop.html as normal.
+function maybeRedirectToClaim() {
+  if (findDetected()) {
+    location.replace(location.origin + '/claim.html' + location.search);
+    return true;
+  }
+  return false;
+}
+
 async function init() {
+  const { on } = getWallets();
+  if (maybeRedirectToClaim()) return;
+  on('register', () => { maybeRedirectToClaim(); });
+
   brand = await applyBrand();
   document.title = `${brand.name} Airdrop`;
   $('airdrop-badge').textContent = `🎁 ${brand.tokenSymbol} AIRDROP`;
   try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
   renderAmounts();
-  document.documentElement.classList.add('brand-ready');
+  $('loading-overlay').hidden = true;
   if (gateConfig.telegramUrl) {
     $('task-tg').href = gateConfig.telegramUrl;
     $('tg-note').textContent = 'Be part of our community.';
   }
-  const { on } = getWallets();
   on('register', maybeAutoConnect);
   const savedCode = localStorage.getItem(LS_CODE);
   if (savedCode) {
