@@ -19,7 +19,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin:0; color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
-    background: radial-gradient(1200px 600px at 50% -10%, #1c3ad6 0%, transparent 60%), linear-gradient(180deg, var(--bg1), var(--bg2));
+    background: radial-gradient(1200px 600px at 50% -10%, var(--glow) 0%, transparent 60%), linear-gradient(180deg, var(--bg1), var(--bg2));
     min-height:100vh;
   }
   main { max-width:540px; margin:0 auto; padding:18px 16px calc(56px + env(safe-area-inset-bottom)); }
@@ -52,7 +52,7 @@
   .task { display:flex; align-items:center; gap:12px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; text-decoration:none; color:var(--fg); transition: transform .12s ease, border-color .2s ease; }
   .task:active { transform:scale(.98); }
   .task .num { width:26px; height:26px; border-radius:50%; background:#1b2a63; display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:700; flex:none; transition: background-color .25s ease; }
-  .task.done .num { background:#1d7a4c; }
+  .task.done .num { background:color-mix(in srgb, var(--grad2) 55%, black 30%); }
   .task .t { flex:1; }
   .task .t b { display:block; }
   .task .t small { color:var(--muted); }
@@ -70,7 +70,7 @@
   #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease, opacity .2s ease; } #status.err { color:#ff8585; }
   #err { color:#ff8585; font-size:.9rem; min-height:1.3em; }
   .done-badge { text-align:center; padding:30px 10px; }
-  .done-badge .tick { width:64px; height:64px; border-radius:50%; background:#1d7a4c; display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
+  .done-badge .tick { width:64px; height:64px; border-radius:50%; background:color-mix(in srgb, var(--grad2) 55%, black 30%); display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
   @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
   @keyframes pop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
   details.guide { background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
