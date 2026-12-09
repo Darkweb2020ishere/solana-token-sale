@@ -148,24 +148,48 @@ const airdropEnabled = Boolean(enabled && airdropAmount > 0 && airdropCodes.size
 // ---- Brand config: name/colors only, driven entirely by Vercel env vars so the site can be
 // reskinned for a future rebrand without touching code -- just change these in Vercel. The logo
 // itself stays a plain file at /assets/float-logo.jpg; swap that file in GitHub to change it. ----
+//
+// BRAND_THEME ('dark', the default, or 'light') just swaps which PRESET of defaults the colors
+// below fall back to -- a one-variable way to flip the whole site from "black background, white
+// text" to "white background, dark text" without having to set every single color by hand. Any
+// individual BRAND_BG1/BG2/ACCENT/GLOW/GRAD1/GRAD2/LINE/FG still overrides its own one value on
+// top of whichever preset is picked, exactly as before.
 const brandName = env.BRAND_NAME || 'FLOAT';
+const theme = (env.BRAND_THEME || 'dark').toLowerCase() === 'light' ? 'light' : 'dark';
+const THEME_PRESETS = {
+  dark: {
+    bg1: '#060a1f', bg2: '#0d1a4a', fg: '#eef1fb', line: '#2a3a74',
+    accent: '#ffffff', accentInk: '#0a1335', contrast: '#ffffff',
+    glow: '#4e7bff', grad1: '#8b3ff0', grad2: '#22d3ee',
+  },
+  light: {
+    bg1: '#ffffff', bg2: '#f4f5fa', fg: '#0a0e1a', line: '#d7dae3',
+    accent: '#0a0e1a', accentInk: '#ffffff', contrast: '#000000',
+    glow: '#4e7bff', grad1: '#8b3ff0', grad2: '#22d3ee',
+  },
+};
+const preset = THEME_PRESETS[theme];
 const brandConfig = {
   name: brandName,
   tokenSymbol: env.BRAND_TOKEN_SYMBOL || `$${brandName}`,
   siteUrl: env.BRAND_SITE_URL || 'https://www.floatlaunch.xyz',
   xUrl: env.BRAND_X_URL || 'https://x.com/floatdotxyz',
   pinnedPostUrl: env.BRAND_PINNED_POST_URL || 'https://x.com/floatdotxyz/status/2115563091723202969',
+  theme,
   colors: {
-    bg1: env.BRAND_BG1 || '#060a1f',
-    bg2: env.BRAND_BG2 || '#0d1a4a',
-    accent: env.BRAND_ACCENT || '#ffffff',
-    glow: env.BRAND_GLOW || '#4e7bff',
-    grad1: env.BRAND_GRAD1 || '#8b3ff0',
-    grad2: env.BRAND_GRAD2 || '#22d3ee',
+    bg1: env.BRAND_BG1 || preset.bg1,
+    bg2: env.BRAND_BG2 || preset.bg2,
+    fg: env.BRAND_FG || preset.fg,
+    accent: env.BRAND_ACCENT || preset.accent,
+    accentInk: preset.accentInk,
+    contrast: preset.contrast,
+    glow: env.BRAND_GLOW || preset.glow,
+    grad1: env.BRAND_GRAD1 || preset.grad1,
+    grad2: env.BRAND_GRAD2 || preset.grad2,
     // Neutral structural color -- card borders, outline buttons, task rows, muted/secondary text.
     // Everything else (card background, muted text) is derived FROM this one in each page's CSS via
     // color-mix(), so setting this single variable also recolors those, without needing more variables.
-    line: env.BRAND_LINE || '#2a3a74',
+    line: env.BRAND_LINE || preset.line,
   },
 };
 

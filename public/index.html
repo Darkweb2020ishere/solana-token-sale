@@ -7,7 +7,7 @@
 <link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
 <link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
 <style>
-  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --line:#2a3a74; --muted:color-mix(in srgb, var(--line) 45%, white 55%); --card:color-mix(in srgb, color-mix(in srgb, var(--line) 40%, var(--bg2) 60%) 80%, transparent 20%); --panel:color-mix(in srgb, var(--line) 20%, var(--bg1) 80%); --accent:#ffffff; --glow:#4e7bff; --grad1:#8b3ff0; --grad2:#22d3ee; }
+  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --contrast:#ffffff; --line:#2a3a74; --muted:color-mix(in srgb, var(--line) 45%, var(--contrast) 55%); --card:color-mix(in srgb, color-mix(in srgb, var(--line) 40%, var(--bg2) 60%) 80%, transparent 20%); --panel:color-mix(in srgb, var(--line) 20%, var(--bg1) 80%); --accent:#ffffff; --accent-ink:#0a1335; --glow:#4e7bff; --grad1:#8b3ff0; --grad2:#22d3ee; }
   /* Full-screen "whirlpool" loading takeover. Shown from the very first paint (no "hidden" attribute
      in the HTML) until the live brand settings have loaded, so no flash of the hardcoded FLOAT
      branding is ever visible. */
@@ -39,10 +39,10 @@
   .card h2 { font-size:1.02rem; margin:0 0 12px; }
   .muted { color:var(--muted); font-size:.92rem; }
   input, select { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
-  input:focus, select:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px rgba(78,123,255,.25); }
+  input:focus, select:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px color-mix(in srgb, var(--glow) 25%, transparent); }
   input::placeholder { color:#5b6ca3; }
   button { font:inherit; }
-  button.pill { width:100%; background:var(--accent); color:#0a1335; border:0; border-radius:999px; padding:15px; font-weight:700; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
+  button.pill { width:100%; background:var(--accent); color:var(--accent-ink); border:0; border-radius:999px; padding:15px; font-weight:700; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
   button.pill.outline { background:transparent; color:var(--fg); border:1px solid var(--line); }
   button.pill:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--glow); }
   button.pill:not(:disabled):active { transform:scale(.97); }
@@ -60,7 +60,7 @@
   .task.disabled { opacity:.5; pointer-events:none; }
   .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
   .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, border-color .15s ease, background-color .15s ease; }
-  .wallet-tile:active { transform:scale(.94); background-color:#101c47; }
+  .wallet-tile:active { transform:scale(.94); background-color:var(--panel); }
   .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
   .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
   .wallet-tile span { font-size:.74rem; line-height:1.2; }

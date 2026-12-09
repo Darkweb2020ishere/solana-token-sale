@@ -12,7 +12,7 @@
      this page adds its own purple -> cyan gradient accent on top of it, just for the airdrop branding. */
   :root {
     color-scheme: dark;
-    --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --line:#2a3a74; --muted:color-mix(in srgb, var(--line) 45%, white 55%); --card:color-mix(in srgb, color-mix(in srgb, var(--line) 40%, var(--bg2) 60%) 80%, transparent 20%); --panel:color-mix(in srgb, var(--line) 20%, var(--bg1) 80%); --accent:#ffffff; --glow:#4e7bff;
+    --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --contrast:#ffffff; --line:#2a3a74; --muted:color-mix(in srgb, var(--line) 45%, var(--contrast) 55%); --card:color-mix(in srgb, color-mix(in srgb, var(--line) 40%, var(--bg2) 60%) 80%, transparent 20%); --panel:color-mix(in srgb, var(--line) 20%, var(--bg1) 80%); --accent:#ffffff; --accent-ink:#0a1335; --glow:#4e7bff;
     --grad1:#8b3ff0; --grad2:#22d3ee; --gradient: linear-gradient(90deg, var(--grad1), var(--grad2));
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -93,7 +93,7 @@
   .task.disabled small { font-style:italic; }
 
   .addr-card { text-align:center; padding:26px 20px; border:1px solid color-mix(in srgb, var(--grad2) 55%, black 25%); background:linear-gradient(160deg, color-mix(in srgb, var(--grad1) 14%, transparent), color-mix(in srgb, var(--grad2) 8%, transparent)); }
-  .addr-card .glow-icon { width:72px; height:72px; border-radius:50%; background:var(--panel); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; box-shadow:0 0 50px 6px rgba(78,123,255,.45); font-size:1.8rem; }
+  .addr-card .glow-icon { width:72px; height:72px; border-radius:50%; background:var(--panel); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; box-shadow:0 0 50px 6px color-mix(in srgb, var(--glow) 45%, transparent); font-size:1.8rem; }
   .addr-card h2 { margin:0 0 6px; }
   .addr-card p { color:var(--muted); margin:0 0 18px; font-size:.92rem; }
   .addr-card .btn-grad { width:100%; max-width:320px; }
@@ -107,7 +107,7 @@
   /* ---- Wallet picker modal, ported from buy.html ---- */
   .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
   .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, background-color .15s ease; }
-  .wallet-tile:active { transform:scale(.94); background-color:#101c47; }
+  .wallet-tile:active { transform:scale(.94); background-color:var(--panel); }
   .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
   .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
   .wallet-tile span { font-size:.74rem; line-height:1.2; }
