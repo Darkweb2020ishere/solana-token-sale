@@ -162,6 +162,10 @@ const brandConfig = {
     glow: env.BRAND_GLOW || '#4e7bff',
     grad1: env.BRAND_GRAD1 || '#8b3ff0',
     grad2: env.BRAND_GRAD2 || '#22d3ee',
+    // Neutral structural color -- card borders, outline buttons, task rows, muted/secondary text.
+    // Everything else (card background, muted text) is derived FROM this one in each page's CSS via
+    // color-mix(), so setting this single variable also recolors those, without needing more variables.
+    line: env.BRAND_LINE || '#2a3a74',
   },
 };
 

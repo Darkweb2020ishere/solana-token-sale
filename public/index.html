@@ -7,7 +7,7 @@
 <link rel="icon" type="image/jpeg" href="/assets/float-logo.jpg" />
 <link rel="apple-touch-icon" href="/assets/float-logo.jpg" />
 <style>
-  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; --grad1:#8b3ff0; --grad2:#22d3ee; }
+  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --line:#2a3a74; --muted:color-mix(in srgb, var(--line) 45%, white 55%); --card:color-mix(in srgb, color-mix(in srgb, var(--line) 40%, var(--bg2) 60%) 80%, transparent 20%); --panel:color-mix(in srgb, var(--line) 20%, var(--bg1) 80%); --accent:#ffffff; --glow:#4e7bff; --grad1:#8b3ff0; --grad2:#22d3ee; }
   /* Full-screen "whirlpool" loading takeover. Shown from the very first paint (no "hidden" attribute
      in the HTML) until the live brand settings have loaded, so no flash of the hardcoded FLOAT
      branding is ever visible. */
@@ -38,7 +38,7 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
   .card h2 { font-size:1.02rem; margin:0 0 12px; }
   .muted { color:var(--muted); font-size:.92rem; }
-  input, select { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
+  input, select { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
   input:focus, select:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px rgba(78,123,255,.25); }
   input::placeholder { color:#5b6ca3; }
   button { font:inherit; }
@@ -49,7 +49,7 @@
   button:disabled { opacity:.45; }
   button.link { background:none; border:0; color:#9ec1ff; font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; }
   button.link:active { opacity:.6; }
-  .task { display:flex; align-items:center; gap:12px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; text-decoration:none; color:var(--fg); transition: transform .12s ease, border-color .2s ease; }
+  .task { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; text-decoration:none; color:var(--fg); transition: transform .12s ease, border-color .2s ease; }
   .task:active { transform:scale(.98); }
   .task .num { width:26px; height:26px; border-radius:50%; background:#1b2a63; display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:700; flex:none; transition: background-color .25s ease; }
   .task.done .num { background:color-mix(in srgb, var(--grad2) 55%, black 30%); }
@@ -59,12 +59,12 @@
   .task .go { color:var(--muted); font-size:1.1rem; }
   .task.disabled { opacity:.5; pointer-events:none; }
   .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, border-color .15s ease, background-color .15s ease; }
+  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, border-color .15s ease, background-color .15s ease; }
   .wallet-tile:active { transform:scale(.94); background-color:#101c47; }
   .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
   .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
   .wallet-tile span { font-size:.74rem; line-height:1.2; }
-  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
   dt { color:var(--muted); } dd { margin:0; }
   .mono { font-family:ui-monospace, monospace; word-break:break-all; font-size:.85rem; }
   #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease, opacity .2s ease; } #status.err { color:#ff8585; }
@@ -73,7 +73,7 @@
   .done-badge .tick { width:64px; height:64px; border-radius:50%; background:color-mix(in srgb, var(--grad2) 55%, black 30%); display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
   @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
   @keyframes pop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
-  details.guide { background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
+  details.guide { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
   details.guide summary { cursor:pointer; font-weight:700; list-style:none; display:flex; align-items:center; justify-content:space-between; }
   details.guide summary::-webkit-details-marker { display:none; }
   details.guide summary .arrow { transition:transform .15s; color:var(--muted); }
