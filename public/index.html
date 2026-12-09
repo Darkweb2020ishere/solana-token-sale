@@ -40,14 +40,14 @@
   .muted { color:var(--muted); font-size:.92rem; }
   input, select { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
   input:focus, select:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px color-mix(in srgb, var(--glow) 25%, transparent); }
-  input::placeholder { color:#5b6ca3; }
+  input::placeholder { color:var(--muted); }
   button { font:inherit; }
   button.pill { width:100%; background:var(--accent); color:var(--accent-ink); border:0; border-radius:999px; padding:15px; font-weight:700; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
   button.pill.outline { background:transparent; color:var(--fg); border:1px solid var(--line); }
   button.pill:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--glow); }
   button.pill:not(:disabled):active { transform:scale(.97); }
   button:disabled { opacity:.45; }
-  button.link { background:none; border:0; color:#9ec1ff; font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; }
+  button.link { background:none; border:0; color:color-mix(in srgb, var(--glow) 70%, var(--contrast) 30%); font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; }
   button.link:active { opacity:.6; }
   .task { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; text-decoration:none; color:var(--fg); transition: transform .12s ease, border-color .2s ease; }
   .task:active { transform:scale(.98); }
@@ -67,8 +67,8 @@
   dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
   dt { color:var(--muted); } dd { margin:0; }
   .mono { font-family:ui-monospace, monospace; word-break:break-all; font-size:.85rem; }
-  #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease, opacity .2s ease; } #status.err { color:#ff8585; }
-  #err { color:#ff8585; font-size:.9rem; min-height:1.3em; }
+  #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease, opacity .2s ease; } #status.err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
+  #err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); font-size:.9rem; min-height:1.3em; }
   .done-badge { text-align:center; padding:30px 10px; }
   .done-badge .tick { width:64px; height:64px; border-radius:50%; background:color-mix(in srgb, var(--grad2) 55%, black 30%); display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
   @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
@@ -89,7 +89,7 @@
   .modal-head h2 { margin:0; font-size:1.05rem; }
   .modal-close { background:none; border:0; color:var(--muted); font-size:1.3rem; line-height:1; padding:4px 6px; transition: transform .12s ease; }
   .modal-close:active { transform:scale(.9); }
-  #modal-status { min-height:1.4em; font-size:.9rem; color:var(--muted); margin:6px 0 10px; transition: color .2s ease; } #modal-status.err { color:#ff8585; }
+  #modal-status { min-height:1.4em; font-size:.9rem; color:var(--muted); margin:6px 0 10px; transition: color .2s ease; } #modal-status.err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
   #desktop-block { display:none; min-height:100vh; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 24px; gap:8px; max-width:420px; margin:0 auto; }
   #desktop-block img { width:72px; height:72px; border-radius:18px; box-shadow:0 0 60px 4px var(--glow); margin-bottom:12px; }
   #desktop-block h1 { font-size:1.4rem; margin:0 0 4px; }
@@ -99,7 +99,7 @@
     #desktop-block { display:flex; }
   }
   [hidden] { display:none !important; }
-  a { color:#9ec1ff; }
+  a { color:color-mix(in srgb, var(--glow) 70%, var(--contrast) 30%); }
 </style>
 <script type="importmap">
 { "imports": {
@@ -182,7 +182,7 @@
     <h2>Connect your wallet</h2>
     <p id="connect-note" class="muted">Connect a wallet to buy $FLOAT.</p>
     <input id="soladdr" placeholder="Your Solana wallet address" autocapitalize="off" autocorrect="off" spellcheck="false" />
-    <p id="soladdr-note" class="muted" style="display:none; color:#ff8585; margin-top:-8px;">That doesn't look like a valid Solana address.</p>
+    <p id="soladdr-note" class="muted" style="display:none; color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); margin-top:-8px;">That doesn't look like a valid Solana address.</p>
     <button id="connect-btn" class="pill">Connect Wallet</button>
   </section>
 
