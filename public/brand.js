@@ -1,6 +1,6 @@
 // Shared rebrand loader. Every page calls applyBrand() once at startup. It fetches
 // /api/brand-config -- which is driven entirely by Vercel environment variables (BRAND_NAME,
-// BRAND_TOKEN_SYMBOL, BRAND_SITE_URL, BRAND_X_URL, BRAND_BG1/BG2/ACCENT/GLOW/GRAD1/GRAD2) -- and
+// BRAND_TOKEN_SYMBOL, BRAND_SITE_URL, BRAND_X_URL, BRAND_BG1/BG2/ACCENT/GLOW/GRAD1/GRAD2/LINE) -- and
 // applies the name, links and color theme to any element tagged with a matching data-brand
 // attribute. This means a full rebrand (new name, new theme colors) only ever needs changing
 // those variables in Vercel, plus swapping the logo file itself at /assets/float-logo.jpg in
@@ -24,6 +24,10 @@ export async function applyBrand() {
   if (colors.glow) root.setProperty('--glow', colors.glow);
   if (colors.grad1) root.setProperty('--grad1', colors.grad1);
   if (colors.grad2) root.setProperty('--grad2', colors.grad2);
+  // Card backgrounds and muted/secondary text are derived FROM --line in each page's own CSS
+  // (via color-mix()), so setting this one variable recolors all of that neutral/structural
+  // chrome too, without needing separate variables for each.
+  if (colors.line) root.setProperty('--line', colors.line);
 
   document.querySelectorAll('[data-brand="name"]').forEach((el) => { el.textContent = name; });
   document.querySelectorAll('[data-brand="home-link"]').forEach((el) => { el.href = siteUrl; });

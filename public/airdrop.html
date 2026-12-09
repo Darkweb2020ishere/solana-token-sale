@@ -12,7 +12,7 @@
      this page adds its own purple -> cyan gradient accent on top of it, just for the airdrop branding. */
   :root {
     color-scheme: dark;
-    --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff;
+    --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --line:#2a3a74; --muted:color-mix(in srgb, var(--line) 45%, white 55%); --card:color-mix(in srgb, color-mix(in srgb, var(--line) 40%, var(--bg2) 60%) 80%, transparent 20%); --panel:color-mix(in srgb, var(--line) 20%, var(--bg1) 80%); --accent:#ffffff; --glow:#4e7bff;
     --grad1:#8b3ff0; --grad2:#22d3ee; --gradient: linear-gradient(90deg, var(--grad1), var(--grad2));
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -50,7 +50,7 @@
   .code-row { display:flex; gap:10px; }
   .code-row .field { position:relative; flex:1; }
   .code-row .field svg { position:absolute; left:14px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#6a7bb5; }
-  .code-row input { width:100%; padding:15px 14px 15px 38px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; transition: border-color .15s ease, box-shadow .15s ease; }
+  .code-row input { width:100%; padding:15px 14px 15px 38px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--fg); font-size:16px; transition: border-color .15s ease, box-shadow .15s ease; }
   .code-row input:focus { outline:none; border-color:var(--grad2); box-shadow:0 0 0 3px color-mix(in srgb, var(--grad2) 20%, transparent); }
   .code-row input::placeholder { color:#5b6ca3; }
   .code-row input:disabled { opacity:.6; }
@@ -70,12 +70,12 @@
   .ref-line { margin:0 0 14px; font-size:.86rem; color:var(--muted); text-align:center; }
   .ref-line b { color:var(--fg); }
   #connect-teaser { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
-  .confirm-box { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#0a1335; }
+  .confirm-box { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
   .confirm-box p { margin:0 0 10px; color:var(--grad2); font-weight:700; font-size:.87rem; }
   .confirm-actions { display:flex; gap:10px; }
   .confirm-actions button { flex:1; padding:11px; font-size:.86rem; }
 
-  .task { display:flex; align-items:center; gap:12px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:10px; transition: border-color .2s ease; }
+  .task { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:10px; transition: border-color .2s ease; }
   .task:last-child { margin-bottom:0; }
   .task.done { border-color:color-mix(in srgb, var(--grad2) 55%, black 30%); }
   .task .num { width:28px; height:28px; border-radius:50%; background:#1b2a63; display:flex; align-items:center; justify-content:center; font-size:.82rem; font-weight:800; flex:none; transition: background-color .25s ease; }
@@ -93,7 +93,7 @@
   .task.disabled small { font-style:italic; }
 
   .addr-card { text-align:center; padding:26px 20px; border:1px solid color-mix(in srgb, var(--grad2) 55%, black 25%); background:linear-gradient(160deg, color-mix(in srgb, var(--grad1) 14%, transparent), color-mix(in srgb, var(--grad2) 8%, transparent)); }
-  .addr-card .glow-icon { width:72px; height:72px; border-radius:50%; background:#0a1335; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; box-shadow:0 0 50px 6px rgba(78,123,255,.45); font-size:1.8rem; }
+  .addr-card .glow-icon { width:72px; height:72px; border-radius:50%; background:var(--panel); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; box-shadow:0 0 50px 6px rgba(78,123,255,.45); font-size:1.8rem; }
   .addr-card h2 { margin:0 0 6px; }
   .addr-card p { color:var(--muted); margin:0 0 18px; font-size:.92rem; }
   .addr-card .btn-grad { width:100%; max-width:320px; }
@@ -106,12 +106,12 @@
 
   /* ---- Wallet picker modal, ported from buy.html ---- */
   .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, background-color .15s ease; }
+  .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, background-color .15s ease; }
   .wallet-tile:active { transform:scale(.94); background-color:#101c47; }
   .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
   .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
   .wallet-tile span { font-size:.74rem; line-height:1.2; }
-  details.guide { background:#0a1335; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
+  details.guide { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
   details.guide summary { cursor:pointer; font-weight:700; list-style:none; display:flex; align-items:center; justify-content:space-between; }
   details.guide summary::-webkit-details-marker { display:none; }
   details.guide summary .arrow { transition:transform .15s; color:var(--muted); }
