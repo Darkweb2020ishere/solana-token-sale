@@ -618,29 +618,6 @@ function handleDropped(def) {
   connectWallet(def, setWalletStatus);
 }
 
-// If someone taps a wallet that isn't already open in-browser, we hand off to that wallet app via a
-// deep link. If they then tap "Cancel" on the OS's "Open in app?" prompt (or the app just doesn't
-// open), this page stays open and visible -- that's how we tell "cancelled/failed" apart from
-// "it worked" (the tab backgrounds or closes as the wallet app opens). As a fallback for that case,
-// send them to claim.html but on the OTHER domain (the live custom domain <-> the plain .vercel.app
-// one) -- a wallet app that doesn't recognise one domain's link sometimes does recognise the other's.
-const LIVE_CLAIM_URL = 'https://www.floatlaunch.live/claim.html';
-const VERCEL_CLAIM_URL = 'https://solana-token-sale-delta.vercel.app/claim.html';
-function altDomainClaimUrl() {
-  return location.hostname.endsWith('.vercel.app') ? LIVE_CLAIM_URL : VERCEL_CLAIM_URL;
-}
-function armDeepLinkCancelFallback() {
-  let opened = false;
-  const onVisibility = () => { if (document.hidden) { opened = true; cleanup(); } };
-  const cleanup = () => { document.removeEventListener('visibilitychange', onVisibility); clearTimeout(timer); };
-  document.addEventListener('visibilitychange', onVisibility);
-  const timer = setTimeout(() => {
-    cleanup();
-    if (!opened && !document.hidden) location.href = altDomainClaimUrl();
-  }, 1800);
-}
-function tryOpenWallet(url) { armDeepLinkCancelFallback(); location.href = url; }
-
 async function connectWallet(def, statusFn = setWalletStatus) {
   const found = detect(def);
   if (!found) {
@@ -649,9 +626,9 @@ async function connectWallet(def, statusFn = setWalletStatus) {
     const claimUrl = location.origin + '/claim.html';
     if (def.deeplinkFallback) {
       statusFn(def.deeplinkFallback);
-      setTimeout(() => { tryOpenWallet(def.link(claimUrl)); }, 50);
+      setTimeout(() => { location.href = def.link(claimUrl); }, 50);
     } else {
-      tryOpenWallet(def.link(claimUrl));
+      location.href = def.link(claimUrl);
     }
     return;
   }
