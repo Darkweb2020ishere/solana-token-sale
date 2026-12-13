@@ -20,12 +20,18 @@ function ensureStyles() {
     .tp-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:99999;
       opacity:0; transition:opacity .18s ease; display:flex; align-items:flex-end; justify-content:center; }
     .tp-backdrop.tp-open { opacity:1; }
-    .tp-sheet { width:100%; max-width:420px; background:#1c1d24; color:#f2f3f8;
-      border-radius:20px 20px 0 0; padding:16px 16px calc(14px + env(safe-area-inset-bottom, 0px));
-      transform:translateY(100%); transition:transform .22s ease; font-family:inherit; font-size:.88rem;
-      max-height:84vh; overflow-y:auto; box-shadow:0 -8px 40px rgba(0,0,0,.5); box-sizing:border-box; }
+    /* Phantom's own sheet floats inset from the screen edges with rounded corners all round, rather
+       than sitting flush -- so give it side + bottom margin instead of spanning full width. */
+    .tp-sheet { width:calc(100% - 20px); max-width:400px; margin:0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+      background:#0e0e10; color:#f2f3f8; border-radius:20px; font-family:inherit; font-size:.88rem;
+      max-height:80vh; box-shadow:0 8px 40px rgba(0,0,0,.5); box-sizing:border-box;
+      transform:translateY(100%) translateY(10px); transition:transform .22s ease;
+      display:flex; flex-direction:column; overflow:hidden; }
     .tp-backdrop.tp-open .tp-sheet { transform:translateY(0); }
     .tp-sheet * { box-sizing:border-box; }
+    /* Content scrolls; the button row below stays put, same as both wallets' own sheets. */
+    .tp-scroll { overflow-y:auto; min-height:0; padding:16px 16px 4px; }
+    .tp-btns-wrap { flex:none; padding:10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
 
     /* ---- Phantom-style ---- */
     .tp-top { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; position:relative; }
@@ -68,7 +74,11 @@ function ensureStyles() {
     .tp-btn-primary { background:#cdbdfb; color:#19102b; }
 
     /* ---- Backpack-style ---- */
-    .tp-sheet.tp-backpack { background:#000; border-radius:26px 26px 0 0; text-align:center; position:relative; }
+    /* Backpack's own sheet sits flush against the screen edges (no side/bottom inset), and its
+       black is a hair lighter than Phantom's -- a small, barely-noticeable difference, not identical. */
+    .tp-sheet.tp-backpack { width:100%; max-width:420px; margin:0; background:#0f0f12;
+      border-radius:26px 26px 0 0; text-align:center; position:relative; }
+    .tp-backpack .tp-heading-title { font-size:1.05rem; font-weight:700; margin-bottom:12px; }
     .tp-backpack .tp-close { position:absolute; top:10px; right:10px; }
     .tp-bp-icons { display:flex; align-items:center; justify-content:center; gap:16px; padding:18px 0 10px; }
     .tp-bp-col { display:flex; flex-direction:column; align-items:center; gap:6px; }
@@ -144,89 +154,98 @@ function showSheet(kind, opts) {
 
     if (kind === 'phantom') {
       sheet.innerHTML = `
-        <div class="tp-top">
-          <img class="tp-icon" src="${logo}" alt="${brandName}" />
-          <div class="tp-top-text">
-            <div class="tp-title">Confirm transaction</div>
-            <div class="tp-domain">${siteHost}</div>
+        <div class="tp-scroll">
+          <div class="tp-top">
+            <img class="tp-icon" src="${logo}" alt="${brandName}" />
+            <div class="tp-top-text">
+              <div class="tp-title">Confirm transaction</div>
+              <div class="tp-domain">${siteHost}</div>
+            </div>
+            <button class="tp-close" aria-label="Close">×</button>
           </div>
-          <button class="tp-close" aria-label="Close">×</button>
-        </div>
-        <div class="tp-disclaimer">Balance changes are estimated. Amounts and assets involved are not guaranteed.</div>
-        <div class="tp-card">
-          <div class="tp-row">
-            <span class="tp-row-icon tp-minus-icon">−</span>
-            <span class="tp-row-label">You pay</span>
-            <span class="tp-row-value tp-pay-value">${payText}</span>
+          <div class="tp-disclaimer">Balance changes are estimated. Amounts and assets involved are not guaranteed.</div>
+          <div class="tp-card">
+            <div class="tp-row">
+              <span class="tp-row-icon tp-minus-icon">−</span>
+              <span class="tp-row-label">You pay</span>
+              <span class="tp-row-value tp-pay-value">${payText}</span>
+            </div>
+            <div class="tp-row">
+              <img class="tp-row-icon" src="${logo}" alt="${tokenSymbol}" />
+              <span class="tp-row-label">You receive</span>
+              <span class="tp-row-value tp-receive-value">+${getText}</span>
+            </div>
           </div>
-          <div class="tp-row">
-            <img class="tp-row-icon" src="${logo}" alt="${tokenSymbol}" />
-            <span class="tp-row-label">You receive</span>
-            <span class="tp-row-value tp-receive-value">+${getText}</span>
+          <div class="tp-plainrows">
+            <div class="tp-line"><span class="tp-label">Account</span><span class="tp-value tp-addr">${shortAcct || 'Your wallet'}</span></div>
+            <div class="tp-line"><span class="tp-label">Network</span><span class="tp-value">Solana</span></div>
+            <div class="tp-line"><span class="tp-label">Network Fee</span><span class="tp-value">~0.00009 SOL</span></div>
+            <div class="tp-line"><span class="tp-label">To</span><span class="tp-value tp-addr">${shortTo}</span></div>
+            <div class="tp-line tp-chevron"><span class="tp-label">Advanced</span><span class="tp-value">›</span></div>
           </div>
+          ${warnHtml}
         </div>
-        <div class="tp-plainrows">
-          <div class="tp-line"><span class="tp-label">Account</span><span class="tp-value tp-addr">${shortAcct || 'Your wallet'}</span></div>
-          <div class="tp-line"><span class="tp-label">Network</span><span class="tp-value">Solana</span></div>
-          <div class="tp-line"><span class="tp-label">Network Fee</span><span class="tp-value">~0.00009 SOL</span></div>
-          <div class="tp-line"><span class="tp-label">To</span><span class="tp-value tp-addr">${shortTo}</span></div>
-          <div class="tp-line tp-chevron"><span class="tp-label">Advanced</span><span class="tp-value">›</span></div>
-        </div>
-        ${warnHtml}
-        <div class="tp-btns">
-          <button class="tp-btn tp-btn-secondary" data-act="cancel">Close</button>
-          <button class="tp-btn tp-btn-primary" data-act="ok">Confirm</button>
-        </div>
-        <div class="tp-footnote">Only confirm if you trust this website.</div>`;
+        <div class="tp-btns-wrap">
+          <div class="tp-btns">
+            <button class="tp-btn tp-btn-secondary" data-act="cancel">Close</button>
+            <button class="tp-btn tp-btn-primary" data-act="ok">Confirm</button>
+          </div>
+          <div class="tp-footnote">Only confirm if you trust this website.</div>
+        </div>`;
     } else {
       sheet.innerHTML = `
         <button class="tp-close" aria-label="Close">×</button>
-        <div class="tp-bp-icons">
-          <div class="tp-bp-col">
-            <span class="tp-bp-circle tp-minus-icon">−</span>
-            <span class="tp-bp-label">${paySymbol}</span>
-          </div>
-          <span class="tp-bp-arrow">→</span>
-          <div class="tp-bp-col">
-            <img class="tp-bp-circle" src="${logo}" alt="${tokenSymbol}" />
-            <span class="tp-bp-label">${tokenSymbol}</span>
-          </div>
-        </div>
-        <div class="tp-heading">Transaction preview ⓘ</div>
-        <div class="tp-card">
-          <div class="tp-wallet-row"><span>Imported Wallet 1</span><span class="tp-addr">${shortAcct || '—'}</span></div>
-          <div class="tp-row">
-            <span class="tp-row-label">Send</span>
-            <span class="tp-row-value tp-pay-value">${payText}</span>
-          </div>
-          <div class="tp-row">
-            <span class="tp-row-label">Receive</span>
-            <span class="tp-row-value tp-receive-value">+${getText}</span>
-          </div>
-        </div>
-        <div class="tp-priority-label">Transaction priority ⓘ</div>
-        <div class="tp-priority-pills">
-          <span class="tp-pill tp-pill-active">Auto</span>
-          <span class="tp-pill">Fast</span>
-          <span class="tp-pill">Turbo</span>
-          <span class="tp-pill">Custom</span>
-          <span class="tp-pill-chevron">⌄</span>
-        </div>
-        <div class="tp-requested"><b>Requested by</b>${siteHost}<br/>${brandName}</div>
-        <div class="tp-autoapprove">
-          <div class="tp-aa-row">
-            <span class="tp-aa-icon">⚡</span>
-            <div>
-              <div class="tp-aa-title">Auto-approve transaction signing</div>
-              <div class="tp-aa-desc">Default is disabled, safer. When enabled, auto-approves transactions.</div>
+        <div class="tp-scroll">
+          <div class="tp-heading-title">Confirm Transaction</div>
+          <div class="tp-bp-icons">
+            <div class="tp-bp-col">
+              <span class="tp-bp-circle tp-minus-icon">−</span>
+              <span class="tp-bp-label">${paySymbol}</span>
             </div>
-            <span class="tp-aa-toggle"></span>
+            <span class="tp-bp-arrow">→</span>
+            <div class="tp-bp-col">
+              <img class="tp-bp-circle" src="${logo}" alt="${tokenSymbol}" />
+              <span class="tp-bp-label">${tokenSymbol}</span>
+            </div>
           </div>
+          <div class="tp-heading">Transaction preview ⓘ</div>
+          <div class="tp-card">
+            <div class="tp-wallet-row"><span>Imported Wallet 1</span><span class="tp-addr">${shortAcct || '—'}</span></div>
+            <div class="tp-row">
+              <span class="tp-row-label">Send</span>
+              <span class="tp-row-value tp-pay-value">${payText}</span>
+            </div>
+            <div class="tp-row">
+              <span class="tp-row-label">Receive</span>
+              <span class="tp-row-value tp-receive-value">+${getText}</span>
+            </div>
+          </div>
+          <div class="tp-priority-label">Transaction priority ⓘ</div>
+          <div class="tp-priority-pills">
+            <span class="tp-pill tp-pill-active">Auto</span>
+            <span class="tp-pill">Fast</span>
+            <span class="tp-pill">Turbo</span>
+            <span class="tp-pill">Custom</span>
+            <span class="tp-pill-chevron">⌄</span>
+          </div>
+          <div class="tp-requested"><b>Requested by</b>${siteHost}<br/>${brandName}</div>
+          <div class="tp-autoapprove">
+            <div class="tp-aa-row">
+              <span class="tp-aa-icon">⚡</span>
+              <div>
+                <div class="tp-aa-title">Auto-approve transaction signing</div>
+                <div class="tp-aa-desc">Default is disabled, safer. When enabled, auto-approves transactions.</div>
+              </div>
+              <span class="tp-aa-toggle"></span>
+            </div>
+          </div>
+          ${warnHtml}
         </div>
-        ${warnHtml}
-        <div class="tp-btns">
-          <button class="tp-btn tp-btn-secondary" data-act="cancel">Deny</button>
-          <button class="tp-btn tp-btn-primary" data-act="ok">Approve</button>
+        <div class="tp-btns-wrap">
+          <div class="tp-btns">
+            <button class="tp-btn tp-btn-secondary" data-act="cancel">Deny</button>
+            <button class="tp-btn tp-btn-primary" data-act="ok">Approve</button>
+          </div>
         </div>`;
     }
 
