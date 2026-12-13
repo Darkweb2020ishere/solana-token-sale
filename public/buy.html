@@ -583,6 +583,7 @@ $('sign').onclick = async () => {
       payText: $('s-pay').textContent,
       getText: $('s-get').textContent,
       toAddress: $('s-to').textContent,
+      account: $('who').dataset.address || '',
     });
     if (!proceed) { setStatus('Cancelled.'); return; }
     setStatus('Approve the transaction in your wallet…');

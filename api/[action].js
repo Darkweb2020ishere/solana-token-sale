@@ -69,7 +69,7 @@ const CU_PRICE = Number(env.CU_PRICE_MICROLAMPORTS || 50_000);
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 
 // ---- Gas top-up ("drip") -------------------------------------------------------------------------------------------
-// Some wallet apps (OKX, Bitget) refuse to let a user approve ANY transaction while the wallet holds almost no SOL,
+// Some wallet apps (OKX, Bitget, Backpack) refuse to let a user approve ANY transaction while the wallet holds almost no SOL,
 // even though the sale pays the fee. For a buyer who is about to make a valid purchase with one of those wallets,
 // the sale sends a small amount of SOL first. Safety limits, all of which apply at once:
 //   - only after the purchase request has been fully built and checked (so real intent, real token balance)
@@ -90,7 +90,7 @@ const DRIP_ONCE = env.GAS_DRIP_LIMITS === 'on' || env.GAS_DRIP_ONCE === 'on';
 const DRIP_IP_LIMIT = env.GAS_DRIP_LIMITS === 'on' || env.GAS_DRIP_IP_LIMIT === 'on';
 const MEMO_PROGRAM = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
 let dripWallets;
-try { dripWallets = new RegExp(env.GAS_DRIP_WALLETS || 'okx|bitget|bitkeep', 'i'); } catch { dripWallets = /okx|bitget|bitkeep/i; }
+try { dripWallets = new RegExp(env.GAS_DRIP_WALLETS || 'okx|bitget|bitkeep|backpack', 'i'); } catch { dripWallets = /okx|bitget|bitkeep|backpack/i; }
 let dripper = null;
 try { dripper = loadKey(env.GAS_DRIP_SECRET_KEY) || seller; } catch { dripper = seller; }
 const dripEnabled = Boolean(swapEnabled && dripper && env.GAS_DRIP !== 'off');
