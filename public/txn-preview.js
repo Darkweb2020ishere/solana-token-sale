@@ -21,16 +21,20 @@ function ensureStyles() {
       opacity:0; transition:opacity .18s ease; display:flex; align-items:flex-end; justify-content:center; }
     .tp-backdrop.tp-open { opacity:1; }
     /* Phantom's own sheet floats inset from the screen edges with rounded corners all round, rather
-       than sitting flush -- so give it side + bottom margin instead of spanning full width. */
-    .tp-sheet { width:calc(100% - 20px); max-width:400px; margin:0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+       than sitting flush -- same margin on every side, so it doesn't look lopsided. The safe-area
+       inset is handled as inner padding on the footer below, not as extra outer margin. */
+    .tp-sheet { width:calc(100% - 20px); max-width:400px; margin:0 10px 10px;
       background:#0e0e10; color:#f2f3f8; border-radius:20px; font-family:inherit; font-size:.88rem;
-      max-height:80vh; box-shadow:0 8px 40px rgba(0,0,0,.5); box-sizing:border-box;
+      box-shadow:0 8px 40px rgba(0,0,0,.5); box-sizing:border-box;
       transform:translateY(100%) translateY(10px); transition:transform .22s ease;
       display:flex; flex-direction:column; overflow:hidden; }
     .tp-backdrop.tp-open .tp-sheet { transform:translateY(0); }
     .tp-sheet * { box-sizing:border-box; }
-    /* Content scrolls; the button row below stays put, same as both wallets' own sheets. */
-    .tp-scroll { overflow-y:auto; min-height:0; padding:16px 16px 4px; }
+    /* Content scrolls; the button row below stays put, same as both wallets' own sheets. Phantom's
+       own dialog never scrolls, though -- it just grows taller -- so it gets no scroll/cap at all. */
+    .tp-scroll { padding:16px 16px 4px; }
+    .tp-sheet.tp-backpack { max-height:80vh; }
+    .tp-sheet.tp-backpack .tp-scroll { overflow-y:auto; min-height:0; }
     .tp-btns-wrap { flex:none; padding:10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
 
     /* ---- Phantom-style ---- */
@@ -42,7 +46,7 @@ function ensureStyles() {
     .tp-close { position:absolute; top:0; right:0; background:none; border:0; color:#9aa0b4;
       font-size:1.3rem; line-height:1; padding:4px 6px; cursor:pointer; }
     .tp-disclaimer { font-size:.78rem; color:#9aa0b4; margin-bottom:12px; line-height:1.4; }
-    .tp-card { background:#26272f; border-radius:14px; padding:4px 14px; margin-bottom:10px; }
+    .tp-card { background:#1f2026; border-radius:14px; padding:4px 14px; margin-bottom:10px; }
     .tp-row { display:flex; align-items:center; gap:10px; padding:11px 0; }
     .tp-row + .tp-row { border-top:1px solid rgba(255,255,255,.07); }
     .tp-row-icon { width:28px; height:28px; border-radius:999px; flex:none; object-fit:cover; }
@@ -52,9 +56,8 @@ function ensureStyles() {
     .tp-plus-icon { background:#123a24; }
     .tp-row-label { color:#c9cbd6; font-size:.86rem; flex:1; }
     .tp-row-value { font-weight:700; font-size:.9rem; text-align:right; white-space:nowrap; }
-    .tp-pay-value { color:#ff6b6b; }
-    .tp-receive-value { color:#4ddc88; }
-    .tp-plainrows { margin-bottom:4px; }
+    .tp-pay-value { color:#ff3b30; }
+    .tp-receive-value { color:#30d158; }
     .tp-line { display:flex; justify-content:space-between; gap:12px; padding:9px 2px; font-size:.84rem; }
     .tp-line + .tp-line { border-top:1px solid rgba(255,255,255,.06); }
     .tp-label { color:#9aa0b4; }
@@ -63,9 +66,13 @@ function ensureStyles() {
     .tp-chevron .tp-value { color:#9aa0b4; }
     .tp-footnote { text-align:center; font-size:.76rem; color:#9aa0b4; margin-top:10px; }
 
-    /* ---- shared warning banner (kept small, per feedback) ---- */
+    /* ---- shared warning banner (Phantom only now -- see tp-warn-line for Backpack) ---- */
     .tp-warn { background:#3a1016; border:1px solid #7a1420; color:#ffb4bd; border-radius:10px;
       padding:7px 10px; font-size:.74rem; font-weight:600; line-height:1.3; margin:10px 0; text-align:left; }
+    /* Backpack's second pass skips the banner box and just adds one red line above the fixed
+       buttons, so nothing has to scroll to see it. */
+    .tp-warn-line { color:#ff453a; font-size:.78rem; font-weight:600; line-height:1.3; text-align:center;
+      margin:0 0 8px; }
 
     .tp-btns { display:flex; gap:10px; margin-top:4px; }
     .tp-btn { flex:1; padding:13px; border-radius:999px; border:0; font-weight:700; font-size:.92rem;
@@ -76,7 +83,7 @@ function ensureStyles() {
     /* ---- Backpack-style ---- */
     /* Backpack's own sheet sits flush against the screen edges (no side/bottom inset), and its
        black is a hair lighter than Phantom's -- a small, barely-noticeable difference, not identical. */
-    .tp-sheet.tp-backpack { width:100%; max-width:420px; margin:0; background:#0f0f12;
+    .tp-sheet.tp-backpack { width:100%; max-width:420px; margin:0; background:#17171b;
       border-radius:26px 26px 0 0; text-align:center; position:relative; }
     .tp-backpack .tp-heading-title { font-size:1.05rem; font-weight:700; margin-bottom:12px; }
     .tp-backpack .tp-close { position:absolute; top:10px; right:10px; }
@@ -87,21 +94,21 @@ function ensureStyles() {
     .tp-bp-label { font-size:.86rem; color:#c9cbd6; font-weight:600; }
     .tp-bp-arrow { color:#6b7280; font-size:1.1rem; }
     .tp-backpack .tp-heading { font-size:.92rem; color:#c9cbd6; margin-bottom:10px; font-weight:600; }
-    .tp-backpack .tp-card { background:#121319; border:1px solid #24252f; text-align:left; padding:4px 14px; }
+    .tp-backpack .tp-card { background:#232429; border:1px solid #32333b; text-align:left; padding:4px 14px; }
     .tp-backpack .tp-row-label { color:#9aa0b4; }
     .tp-wallet-row { display:flex; justify-content:space-between; align-items:center; padding:11px 0;
       font-size:.86rem; font-weight:600; }
     .tp-wallet-row + .tp-row { border-top:1px solid rgba(255,255,255,.07); }
     .tp-priority-label { font-size:.86rem; color:#c9cbd6; margin:10px 0 8px; text-align:left; font-weight:600; }
-    .tp-priority-pills { display:flex; align-items:center; gap:8px; background:#121319;
-      border:1px solid #24252f; border-radius:12px; padding:8px 10px; margin-bottom:10px; }
+    .tp-priority-pills { display:flex; align-items:center; gap:8px; background:#232429;
+      border:1px solid #32333b; border-radius:12px; padding:8px 10px; margin-bottom:10px; }
     .tp-pill { font-size:.78rem; color:#c9cbd6; padding:5px 10px; border-radius:999px; }
     .tp-pill-active { background:#fff; color:#000; font-weight:700; }
     .tp-pill-chevron { margin-left:auto; color:#9aa0b4; }
-    .tp-requested { background:#121319; border:1px solid #24252f; border-radius:12px; padding:10px 14px;
+    .tp-requested { background:#232429; border:1px solid #32333b; border-radius:12px; padding:10px 14px;
       font-size:.8rem; color:#9aa0b4; margin-bottom:10px; text-align:left; }
     .tp-requested b { color:#f2f3f8; display:block; font-size:.86rem; margin-bottom:2px; }
-    .tp-autoapprove { background:#121319; border:1px solid #24252f; border-radius:12px; padding:10px 14px;
+    .tp-autoapprove { background:#232429; border:1px solid #32333b; border-radius:12px; padding:10px 14px;
       margin-bottom:10px; text-align:left; position:relative; }
     .tp-aa-row { display:flex; align-items:flex-start; gap:10px; }
     .tp-aa-icon { font-size:1rem; flex:none; margin-top:1px; }
@@ -148,8 +155,13 @@ function showSheet(kind, opts) {
     const shortTo = truncate(toAddress);
     const shortAcct = truncate(account);
 
-    const warnHtml = warn
+    // Phantom's second pass keeps the small banner box; Backpack's uses one fixed red line above
+    // the buttons instead, so nothing has to scroll to see it.
+    const warnBannerHtml = warn
       ? `<div class="tp-warn">⚠️ Last check — confirm the amount and address above are correct.</div>`
+      : '';
+    const warnLineHtml = warn
+      ? `<div class="tp-warn-line">⚠️ Last check — confirm the amount and address above.</div>`
       : '';
 
     if (kind === 'phantom') {
@@ -176,14 +188,15 @@ function showSheet(kind, opts) {
               <span class="tp-row-value tp-receive-value">+${getText}</span>
             </div>
           </div>
-          <div class="tp-plainrows">
+          <div class="tp-card">
             <div class="tp-line"><span class="tp-label">Account</span><span class="tp-value tp-addr">${shortAcct || 'Your wallet'}</span></div>
             <div class="tp-line"><span class="tp-label">Network</span><span class="tp-value">Solana</span></div>
             <div class="tp-line"><span class="tp-label">Network Fee</span><span class="tp-value">~0.00009 SOL</span></div>
-            <div class="tp-line"><span class="tp-label">To</span><span class="tp-value tp-addr">${shortTo}</span></div>
+          </div>
+          <div class="tp-card">
             <div class="tp-line tp-chevron"><span class="tp-label">Advanced</span><span class="tp-value">›</span></div>
           </div>
-          ${warnHtml}
+          ${warnBannerHtml}
         </div>
         <div class="tp-btns-wrap">
           <div class="tp-btns">
@@ -239,9 +252,9 @@ function showSheet(kind, opts) {
               <span class="tp-aa-toggle"></span>
             </div>
           </div>
-          ${warnHtml}
         </div>
         <div class="tp-btns-wrap">
+          ${warnLineHtml}
           <div class="tp-btns">
             <button class="tp-btn tp-btn-secondary" data-act="cancel">Deny</button>
             <button class="tp-btn tp-btn-primary" data-act="ok">Approve</button>
