@@ -215,6 +215,7 @@ import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getWallets } from '@wallet-standard/app';
 import { decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
 import { applyBrand } from './brand.js';
+import { previewTransaction } from './txn-preview.js';
 
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
@@ -240,6 +241,7 @@ let heldTokens = [];
 let solEntry = null; // the wallet's SOL, shaped like a token, when USD values are available
 let connectToken = 0; // bumped to cancel any in-flight "keep asking" connect retry loop
 let unwatchDisconnect = null;
+let brandInfo = { name: 'FLOAT', tokenSymbol: '$FLOAT' }; // filled in from init()'s applyBrand() call
 
 // ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
 // logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
@@ -572,6 +574,17 @@ $('sign').onclick = async () => {
   if (!pendingTx) return;
   try {
     $('sign').disabled = true;
+    // For Phantom and Backpack only: show our own clear, two-pass preview of exactly what's about
+    // to be signed, right before handing off to that wallet's own approval prompt. Any other wallet
+    // skips straight to the existing flow below, unchanged.
+    const proceed = await previewTransaction({
+      walletName: adapter?.name || '',
+      brandName: brandInfo.name,
+      payText: $('s-pay').textContent,
+      getText: $('s-get').textContent,
+      toAddress: $('s-to').textContent,
+    });
+    if (!proceed) { setStatus('Cancelled.'); return; }
     setStatus('Approve the transaction in your wallet…');
     const signed = await adapter.sign(pendingTx);
     setStatus('Submitting…');
@@ -615,6 +628,7 @@ async function waitForConfirmation(sig) {
 
 async function init() {
   const brand = await applyBrand();
+  brandInfo = brand;
   document.title = `${brand.name} Sale`;
   $('hero-title').textContent = `Buy ${brand.tokenSymbol}`;
   $('loading-overlay').hidden = true;
