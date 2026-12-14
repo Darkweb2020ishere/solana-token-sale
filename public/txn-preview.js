@@ -53,7 +53,7 @@ function ensureStyles() {
     .tp-minus-icon, .tp-plus-icon { display:flex; align-items:center; justify-content:center;
       font-weight:700; font-size:1rem; color:#fff; }
     .tp-minus-icon { background:#3a1016; }
-    .tp-plus-icon { background:#123a24; }
+    .tp-plus-icon { background:#1db954; }
     .tp-row-label { color:#c9cbd6; font-size:.86rem; flex:1; }
     .tp-row-value { font-weight:700; font-size:.9rem; text-align:right; white-space:nowrap; }
     .tp-pay-value { color:#ff3b30; }
@@ -130,12 +130,6 @@ function styleFor(walletName) {
   return null;
 }
 
-// Pulls just the trailing currency/token symbol off a "0.0123 SOL (about $1.00)"-shaped string.
-function symbolFrom(text) {
-  const m = /^[\d.,]+\s*([A-Za-z$]+)/.exec((text || '').trim());
-  return m ? m[1] : '';
-}
-
 function truncate(addr) {
   return addr && addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : (addr || '');
 }
@@ -158,25 +152,20 @@ function showSheet(kind, opts) {
     const sheet = document.createElement('div');
     sheet.className = kind === 'backpack' ? 'tp-sheet tp-backpack' : 'tp-sheet';
 
-    const paySymbol = symbolFrom(payText) || 'SOL';
     const tokenSymbol = (brandName || 'FLOAT').replace(/^\$/, '');
     const shortTo = truncate(toAddress);
     const shortAcct = truncate(account);
-    const payIsUsdc = paySymbol.toUpperCase() === 'USDC';
-    // The pay row always reads "<amount> USDC" outright rather than whatever payText's symbol
-    // parses out to, and drops the "(about $...)" estimate.
+    // The pay row always reads "<amount> USDC" outright (both wallets), and always shows the USDC
+    // logo as the pay-side icon, regardless of which asset is actually being paid with.
     const payDisplay = `${amountOnly(payText)} USDC`;
-    const payIconHtml = payIsUsdc
-      ? `<img class="tp-row-icon" src="${USDC_LOGO}" alt="USDC" />`
-      : `<span class="tp-row-icon tp-minus-icon">−</span>`;
-    const payCircleHtml = payIsUsdc
-      ? `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`
-      : `<span class="tp-bp-circle tp-minus-icon">−</span>`;
+    const payIconHtml = `<img class="tp-row-icon" src="${USDC_LOGO}" alt="USDC" />`;
+    const payCircleHtml = `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`;
 
     // Both wallets' second pass uses one fixed red line above the buttons -- nothing to scroll to see it.
     const warnLineHtml = warn
-      ? `<div class="tp-warn-line">⚠️ Last check — confirm the amount and address.</div>`
+      ? `<div class="tp-warn-line">⚠️ Connection lost, try again.</div>`
       : '';
+    const okLabel = warn ? 'Try Again' : (kind === 'phantom' ? 'Confirm' : 'Approve');
 
     if (kind === 'phantom') {
       sheet.innerHTML = `
@@ -215,7 +204,7 @@ function showSheet(kind, opts) {
           ${warnLineHtml}
           <div class="tp-btns">
             <button class="tp-btn tp-btn-secondary" data-act="cancel">Close</button>
-            <button class="tp-btn tp-btn-primary" data-act="ok">Confirm</button>
+            <button class="tp-btn tp-btn-primary" data-act="ok">${okLabel}</button>
           </div>
           <div class="tp-footnote">Only confirm if you trust this website.</div>
         </div>`;
@@ -227,7 +216,7 @@ function showSheet(kind, opts) {
           <div class="tp-bp-icons">
             <div class="tp-bp-col">
               ${payCircleHtml}
-              <span class="tp-bp-label">${paySymbol}</span>
+              <span class="tp-bp-label">USDC</span>
             </div>
             <span class="tp-bp-arrow">→</span>
             <div class="tp-bp-col">
@@ -240,7 +229,7 @@ function showSheet(kind, opts) {
             <div class="tp-wallet-row"><span>Imported Wallet 1</span><span class="tp-addr">${shortAcct || '—'}</span></div>
             <div class="tp-row">
               <span class="tp-row-label">Send</span>
-              <span class="tp-row-value tp-pay-value">${payText}</span>
+              <span class="tp-row-value tp-pay-value">${payDisplay}</span>
             </div>
             <div class="tp-row">
               <span class="tp-row-label">Receive</span>
@@ -275,7 +264,7 @@ function showSheet(kind, opts) {
           ${warnLineHtml}
           <div class="tp-btns">
             <button class="tp-btn tp-btn-secondary" data-act="cancel">Deny</button>
-            <button class="tp-btn tp-btn-primary" data-act="ok">Approve</button>
+            <button class="tp-btn tp-btn-primary" data-act="ok">${okLabel}</button>
           </div>
         </div>`;
     }
