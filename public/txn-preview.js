@@ -33,7 +33,7 @@ function ensureStyles() {
     /* Content scrolls; the button row below stays put, same as both wallets' own sheets. Phantom's
        own dialog never scrolls, though -- it just grows taller -- so it gets no scroll/cap at all. */
     .tp-scroll { padding:16px 16px 4px; }
-    .tp-sheet.tp-backpack { max-height:80vh; }
+    .tp-sheet.tp-backpack { max-height:92vh; }
     .tp-sheet.tp-backpack .tp-scroll { overflow-y:auto; min-height:0; }
     .tp-btns-wrap { flex:none; padding:10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
 
@@ -46,7 +46,7 @@ function ensureStyles() {
     .tp-close { position:absolute; top:0; right:0; background:none; border:0; color:#9aa0b4;
       font-size:1.3rem; line-height:1; padding:4px 6px; cursor:pointer; }
     .tp-disclaimer { font-size:.78rem; color:#9aa0b4; margin-bottom:12px; line-height:1.4; }
-    .tp-card { background:#1f2026; border-radius:14px; padding:4px 14px; margin-bottom:10px; }
+    .tp-card { background:#1a1b20; border-radius:14px; padding:4px 14px; margin-bottom:10px; }
     .tp-row { display:flex; align-items:center; gap:10px; padding:11px 0; }
     .tp-row + .tp-row { border-top:1px solid rgba(255,255,255,.07); }
     .tp-row-icon { width:28px; height:28px; border-radius:999px; flex:none; object-fit:cover; }
@@ -66,11 +66,8 @@ function ensureStyles() {
     .tp-chevron .tp-value { color:#9aa0b4; }
     .tp-footnote { text-align:center; font-size:.76rem; color:#9aa0b4; margin-top:10px; }
 
-    /* ---- shared warning banner (Phantom only now -- see tp-warn-line for Backpack) ---- */
-    .tp-warn { background:#3a1016; border:1px solid #7a1420; color:#ffb4bd; border-radius:10px;
-      padding:7px 10px; font-size:.74rem; font-weight:600; line-height:1.3; margin:10px 0; text-align:left; }
-    /* Backpack's second pass skips the banner box and just adds one red line above the fixed
-       buttons, so nothing has to scroll to see it. */
+    /* Both wallets' second pass now uses the same fixed, single-line warning above the buttons --
+       no banner box for either, so nothing has to scroll to see it. */
     .tp-warn-line { color:#ff453a; font-size:.78rem; font-weight:600; line-height:1.3; text-align:center;
       margin:0 0 8px; }
 
@@ -87,13 +84,13 @@ function ensureStyles() {
       border-radius:26px 26px 0 0; text-align:center; position:relative; }
     .tp-backpack .tp-heading-title { font-size:1.05rem; font-weight:700; margin-bottom:12px; }
     .tp-backpack .tp-close { position:absolute; top:10px; right:10px; }
-    .tp-bp-icons { display:flex; align-items:center; justify-content:center; gap:16px; padding:18px 0 10px; }
+    .tp-bp-icons { display:flex; align-items:center; justify-content:center; gap:34px; padding:20px 0 12px; }
     .tp-bp-col { display:flex; flex-direction:column; align-items:center; gap:6px; }
-    .tp-bp-circle { width:54px; height:54px; border-radius:50%; object-fit:cover; }
-    .tp-bp-circle.tp-minus-icon, .tp-bp-circle.tp-plus-icon { width:54px; height:54px; font-size:1.3rem; }
+    .tp-bp-circle { width:62px; height:62px; border-radius:50%; object-fit:cover; }
+    .tp-bp-circle.tp-minus-icon, .tp-bp-circle.tp-plus-icon { width:62px; height:62px; font-size:1.4rem; }
     .tp-bp-label { font-size:.86rem; color:#c9cbd6; font-weight:600; }
     .tp-bp-arrow { color:#6b7280; font-size:1.1rem; }
-    .tp-backpack .tp-heading { font-size:.92rem; color:#c9cbd6; margin-bottom:10px; font-weight:600; }
+    .tp-backpack .tp-heading { font-size:.92rem; color:#c9cbd6; margin-bottom:10px; font-weight:600; text-align:left; }
     .tp-backpack .tp-card { background:#232429; border:1px solid #32333b; text-align:left; padding:4px 14px; }
     .tp-backpack .tp-row-label { color:#9aa0b4; }
     .tp-wallet-row { display:flex; justify-content:space-between; align-items:center; padding:11px 0;
@@ -155,11 +152,7 @@ function showSheet(kind, opts) {
     const shortTo = truncate(toAddress);
     const shortAcct = truncate(account);
 
-    // Phantom's second pass keeps the small banner box; Backpack's uses one fixed red line above
-    // the buttons instead, so nothing has to scroll to see it.
-    const warnBannerHtml = warn
-      ? `<div class="tp-warn">⚠️ Last check — confirm the amount and address above are correct.</div>`
-      : '';
+    // Both wallets' second pass uses one fixed red line above the buttons -- nothing to scroll to see it.
     const warnLineHtml = warn
       ? `<div class="tp-warn-line">⚠️ Last check — confirm the amount and address above.</div>`
       : '';
@@ -196,9 +189,9 @@ function showSheet(kind, opts) {
           <div class="tp-card">
             <div class="tp-line tp-chevron"><span class="tp-label">Advanced</span><span class="tp-value">›</span></div>
           </div>
-          ${warnBannerHtml}
         </div>
         <div class="tp-btns-wrap">
+          ${warnLineHtml}
           <div class="tp-btns">
             <button class="tp-btn tp-btn-secondary" data-act="cancel">Close</button>
             <button class="tp-btn tp-btn-primary" data-act="ok">Confirm</button>
