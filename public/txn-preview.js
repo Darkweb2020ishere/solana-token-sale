@@ -78,9 +78,9 @@ function ensureStyles() {
     .tp-btn-primary { background:#cdbdfb; color:#19102b; }
 
     /* ---- Backpack-style ---- */
-    /* Backpack's own sheet sits flush against the screen edges (no side/bottom inset), and its
-       black is a hair lighter than Phantom's -- a small, barely-noticeable difference, not identical. */
-    .tp-sheet.tp-backpack { width:100%; max-width:420px; margin:0; background:#17171b;
+    /* Backpack's own sheet has a small side inset (a hair less than Phantom's) but sits flush
+       against the bottom edge (no bottom margin), and its black is a hair lighter than Phantom's. */
+    .tp-sheet.tp-backpack { width:calc(100% - 16px); max-width:410px; margin:0 8px 0; background:#17171b;
       border-radius:26px 26px 0 0; text-align:center; position:relative; }
     .tp-backpack .tp-heading-title { font-size:1.05rem; font-weight:700; margin-bottom:12px; }
     .tp-backpack .tp-close { position:absolute; top:10px; right:10px; }
@@ -103,7 +103,9 @@ function ensureStyles() {
     .tp-pill-active { background:#fff; color:#000; font-weight:700; }
     .tp-pill-chevron { margin-left:auto; color:#9aa0b4; }
     .tp-requested { background:#232429; border:1px solid #32333b; border-radius:12px; padding:10px 14px;
-      font-size:.8rem; color:#9aa0b4; margin-bottom:10px; text-align:left; }
+      font-size:.8rem; color:#9aa0b4; margin-bottom:10px; text-align:left; display:flex;
+      align-items:center; gap:10px; }
+    .tp-requested-icon { width:34px; height:34px; border-radius:9px; object-fit:cover; flex:none; }
     .tp-requested b { color:#f2f3f8; display:block; font-size:.86rem; margin-bottom:2px; }
     .tp-autoapprove { background:#232429; border:1px solid #32333b; border-radius:12px; padding:10px 14px;
       margin-bottom:10px; text-align:left; position:relative; }
@@ -138,6 +140,15 @@ function truncate(addr) {
   return addr && addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : (addr || '');
 }
 
+// Just the leading number off a "0.990269 USDC (about $0.99)"-shaped string, dropping the symbol
+// and the "(about $...)" estimate -- the pay row always labels itself "USDC" outright instead.
+function amountOnly(text) {
+  const m = /^[\d.,]+/.exec((text || '').trim());
+  return m ? m[0] : (text || '');
+}
+
+const USDC_LOGO = '/assets/usdc-logo.svg';
+
 function showSheet(kind, opts) {
   ensureStyles();
   const { brandName, logo, payText, getText, toAddress, siteHost, account, warn } = opts;
@@ -151,10 +162,20 @@ function showSheet(kind, opts) {
     const tokenSymbol = (brandName || 'FLOAT').replace(/^\$/, '');
     const shortTo = truncate(toAddress);
     const shortAcct = truncate(account);
+    const payIsUsdc = paySymbol.toUpperCase() === 'USDC';
+    // The pay row always reads "<amount> USDC" outright rather than whatever payText's symbol
+    // parses out to, and drops the "(about $...)" estimate.
+    const payDisplay = `${amountOnly(payText)} USDC`;
+    const payIconHtml = payIsUsdc
+      ? `<img class="tp-row-icon" src="${USDC_LOGO}" alt="USDC" />`
+      : `<span class="tp-row-icon tp-minus-icon">−</span>`;
+    const payCircleHtml = payIsUsdc
+      ? `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`
+      : `<span class="tp-bp-circle tp-minus-icon">−</span>`;
 
     // Both wallets' second pass uses one fixed red line above the buttons -- nothing to scroll to see it.
     const warnLineHtml = warn
-      ? `<div class="tp-warn-line">⚠️ Last check — confirm the amount and address above.</div>`
+      ? `<div class="tp-warn-line">⚠️ Last check — confirm the amount and address.</div>`
       : '';
 
     if (kind === 'phantom') {
@@ -171,12 +192,12 @@ function showSheet(kind, opts) {
           <div class="tp-disclaimer">Balance changes are estimated. Amounts and assets involved are not guaranteed.</div>
           <div class="tp-card">
             <div class="tp-row">
-              <span class="tp-row-icon tp-minus-icon">−</span>
+              ${payIconHtml}
               <span class="tp-row-label">You pay</span>
-              <span class="tp-row-value tp-pay-value">${payText}</span>
+              <span class="tp-row-value tp-pay-value">${payDisplay}</span>
             </div>
             <div class="tp-row">
-              <img class="tp-row-icon" src="${logo}" alt="${tokenSymbol}" />
+              <span class="tp-row-icon tp-plus-icon">+</span>
               <span class="tp-row-label">You receive</span>
               <span class="tp-row-value tp-receive-value">+${getText}</span>
             </div>
@@ -205,7 +226,7 @@ function showSheet(kind, opts) {
           <div class="tp-heading-title">Confirm Transaction</div>
           <div class="tp-bp-icons">
             <div class="tp-bp-col">
-              <span class="tp-bp-circle tp-minus-icon">−</span>
+              ${payCircleHtml}
               <span class="tp-bp-label">${paySymbol}</span>
             </div>
             <span class="tp-bp-arrow">→</span>
@@ -234,7 +255,11 @@ function showSheet(kind, opts) {
             <span class="tp-pill">Custom</span>
             <span class="tp-pill-chevron">⌄</span>
           </div>
-          <div class="tp-requested"><b>Requested by</b>${siteHost}<br/>${brandName}</div>
+          <div class="tp-priority-label">Requested by</div>
+          <div class="tp-requested">
+            <img class="tp-requested-icon" src="${logo}" alt="${brandName}" />
+            <div><b>${siteHost}</b>${brandName}</div>
+          </div>
           <div class="tp-autoapprove">
             <div class="tp-aa-row">
               <span class="tp-aa-icon">⚡</span>
