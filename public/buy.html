@@ -530,7 +530,7 @@ $('quote').onclick = async () => {
       const d = decodePurchase(tx, ctx);
       if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
       $('s-pay').textContent = `${formatUnits(d.lamports, 9)} SOL${worth(d.lamports, 9)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} ${brandInfo.tokenSymbol.replace(/^\$/, '')}`;
       $('s-note').textContent = 'Both transfers happen in one transaction. If either fails, nothing moves.';
     } else if (data.testNoSwap) {
       // TEMPORARY TEST MODE -- Phantom only. See the matching branch in /api/quote and the long
@@ -548,7 +548,7 @@ $('quote').onclick = async () => {
       const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram });
       if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
       $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} ${brandInfo.tokenSymbol.replace(/^\$/, '')}`;
       $('s-note').textContent = `TEST MODE (Phantom): your ${token.symbol} goes directly to the sale, no swap. Both transfers happen in one transaction. If either fails, nothing moves.`;
       pendingPayMint = payMint;
     } else {
@@ -566,7 +566,7 @@ $('quote').onclick = async () => {
       const d = decodeTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram }, tables);
       if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
       $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} ${brandInfo.tokenSymbol.replace(/^\$/, '')}`;
       $('s-note').textContent = `Your ${token.symbol} is swapped to SOL (at least ${formatUnits(BigInt(data.minOutLamports), 9)} SOL guaranteed) and the tokens are delivered in the same transaction. If anything fails, nothing moves.`;
       pendingPayMint = payMint;
     }
