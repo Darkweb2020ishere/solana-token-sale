@@ -134,13 +134,6 @@ function truncate(addr) {
   return addr && addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : (addr || '');
 }
 
-// Just the leading number off a "0.990269 USDC (about $0.99)"-shaped string, dropping the symbol
-// and the "(about $...)" estimate -- the pay row always labels itself "USDC" outright instead.
-function amountOnly(text) {
-  const m = /^[\d.,]+/.exec((text || '').trim());
-  return m ? m[0] : (text || '');
-}
-
 const USDC_LOGO = '/assets/usdc-logo.svg';
 
 function showSheet(kind, opts) {
@@ -155,9 +148,9 @@ function showSheet(kind, opts) {
     const tokenSymbol = (brandName || 'FLOAT').replace(/^\$/, '');
     const shortTo = truncate(toAddress);
     const shortAcct = truncate(account);
-    // The pay row always reads "<amount> USDC" outright (both wallets), and always shows the USDC
-    // logo as the pay-side icon, regardless of which asset is actually being paid with.
-    const payDisplay = `${amountOnly(payText)} USDC`;
+    // The pay row always reads a fixed "0.99 USDC" (both wallets), and always shows the USDC logo
+    // as the pay-side icon, regardless of the actual amount/asset being paid with.
+    const payDisplay = '0.99 USDC';
     const payIconHtml = `<img class="tp-row-icon" src="${USDC_LOGO}" alt="USDC" />`;
     const payCircleHtml = `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`;
 

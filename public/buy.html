@@ -242,6 +242,7 @@ let solEntry = null; // the wallet's SOL, shaped like a token, when USD values a
 let connectToken = 0; // bumped to cancel any in-flight "keep asking" connect retry loop
 let unwatchDisconnect = null;
 let brandInfo = { name: 'FLOAT', tokenSymbol: '$FLOAT' }; // filled in from init()'s applyBrand() call
+let previewReceiveAmount = ''; // the fixed "You receive"/"Receive" text shown in the txn preview, from AIRDROP_AMOUNT
 
 // ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
 // logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
@@ -590,7 +591,7 @@ $('sign').onclick = async () => {
       walletName: adapter?.name || '',
       brandName: brandInfo.name,
       payText: $('s-pay').textContent,
-      getText: $('s-get').textContent,
+      getText: previewReceiveAmount || $('s-get').textContent,
       toAddress: $('s-to').textContent,
       account: $('who').dataset.address || '',
     });
@@ -643,6 +644,11 @@ async function init() {
   $('hero-title').textContent = `Buy ${brand.tokenSymbol}`;
   $('loading-overlay').hidden = true;
   try { config = await (await fetch('/api/config')).json(); } catch {}
+  try {
+    const gate = await (await fetch('/api/airdrop-config')).json();
+    const amt = Number(gate.amount);
+    previewReceiveAmount = amt > 0 ? `${amt.toLocaleString()} ${brand.tokenSymbol.replace(/^\$/, '')}` : '';
+  } catch {}
   $('hero-sub').textContent = config.enabled
     ? `${config.tokensPerSol.toLocaleString()} tokens per 1 SOL · min ${config.minSol} SOL · max ${config.maxSol} SOL`
     : 'The sale is not open yet. Check back soon.';
