@@ -126,9 +126,9 @@
   is an exact copy of airdrop.html's hero (same badge, heading, SOL pill and lede), not reworded.
 -->
 <div id="desktop-block">
-  <img src="/assets/float-logo.jpg" alt="FLOAT" />
+  <img src="/assets/float-logo.jpg" alt="" />
   <h1>Please use your phone</h1>
-  <p class="muted">FLOAT is built for mobile — you'll need a phone to connect a wallet and claim $FLOAT.</p>
+  <p class="muted"><span data-brand="name">FLOAT</span> is built for mobile — you'll need a phone to connect a wallet and claim <span data-brand="token-symbol">$FLOAT</span>.</p>
   <p class="muted">Open this page on your phone's browser to continue.</p>
   <img src="/assets/qr-floatlaunch.png" alt="QR code for www.floatlaunch.live" width="180" height="180" style="border-radius:12px; margin:4px 0;" />
   <p class="muted">Or scan this with your phone's camera.</p>
@@ -409,7 +409,16 @@ function closeModal() {
 $('modal-close').onclick = closeModal;
 $('wallet-modal').addEventListener('click', (e) => { if (e.target === $('wallet-modal')) closeModal(); });
 
-function findDetected() { return WALLETS.find((def) => detect(def)); }
+function findDetected() {
+  // Some wallets (Backpack among them) also inject a compatibility object at window.phantom.solana
+  // so older dapps that only look for Phantom still work. If we check wallets in list order using the
+  // loose legacy guess, that shim can get matched as "Phantom" before we ever get to Backpack's own,
+  // unambiguous entry. The Wallet Standard registry reports each wallet's own real name with no such
+  // collision, so prefer any wallet we can identify that way before falling back to the legacy guess.
+  const stdNames = getWallets().get();
+  const viaStandard = WALLETS.find((def) => stdNames.some((w) => def.match.test(w.name) && 'standard:connect' in w.features && 'solana:signTransaction' in w.features));
+  return viaStandard || WALLETS.find((def) => detect(def));
+}
 
 function armDisconnectWatch(found, def) {
   unwatchDisconnect?.();
