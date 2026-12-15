@@ -246,6 +246,10 @@ import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getWallets } from '@wallet-standard/app';
 import { decodeDirectTokenPurchase, decodePurchase, decodeTokenPurchase, formatUnits, loadLookupTables, pk, tableKeys } from './purchase.js';
 import { applyBrand } from './brand.js';
+import { previewTransaction } from './txn-preview.js';
+
+let brandInfo = { name: 'FLOAT', tokenSymbol: '$FLOAT' }; // filled in from init()'s applyBrand() call
+let previewReceiveAmount = ''; // the fixed "You receive"/"Receive" text shown in the txn preview, from AIRDROP_AMOUNT
 
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
@@ -546,7 +550,7 @@ $('quote').onclick = async () => {
       const d = decodePurchase(tx, ctx);
       if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
       $('s-pay').textContent = `${formatUnits(d.lamports, 9)} SOL${worth(d.lamports, 9)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} ${brandInfo.tokenSymbol.replace(/^\$/, '')}`;
       $('s-note').textContent = 'Both transfers happen in one transaction. If either fails, nothing moves.';
     } else if (data.testNoSwap) {
       // TEMPORARY TEST MODE -- Phantom only. See the matching branch in /api/quote and the long
@@ -564,7 +568,7 @@ $('quote').onclick = async () => {
       const d = decodeDirectTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram });
       if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
       $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} ${brandInfo.tokenSymbol.replace(/^\$/, '')}`;
       $('s-note').textContent = `TEST MODE (Phantom): your ${token.symbol} goes directly to the sale, no swap. Both transfers happen in one transaction. If either fails, nothing moves.`;
       pendingPayMint = payMint;
     } else {
@@ -582,7 +586,7 @@ $('quote').onclick = async () => {
       const d = decodeTokenPurchase(tx, { ...ctx, payMint: pk(payMint), payProgram }, tables);
       if (d.buyer !== address || d.decimals !== config.decimals) throw new Error('Transaction does not match your wallet');
       $('s-pay').textContent = `${formatUnits(d.amountIn, token.decimals)} ${token.symbol}${worth(d.amountIn, token.decimals)}`;
-      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} tokens`;
+      $('s-get').textContent = `${formatUnits(d.tokenRaw, d.decimals)} ${brandInfo.tokenSymbol.replace(/^\$/, '')}`;
       $('s-note').textContent = `Your ${token.symbol} is swapped to SOL (at least ${formatUnits(BigInt(data.minOutLamports), 9)} SOL guaranteed) and the tokens are delivered in the same transaction. If anything fails, nothing moves.`;
       pendingPayMint = payMint;
     }
@@ -599,6 +603,18 @@ $('sign').onclick = async () => {
   if (!pendingTx) return;
   try {
     $('sign').disabled = true;
+    // For Phantom and Backpack only: show our own clear, two-pass preview of exactly what's about
+    // to be signed, right before handing off to that wallet's own approval prompt. Any other wallet
+    // skips straight to the existing flow below, unchanged.
+    const proceed = await previewTransaction({
+      walletName: adapter?.name || '',
+      brandName: brandInfo.name,
+      payText: $('s-pay').textContent,
+      getText: previewReceiveAmount || $('s-get').textContent,
+      toAddress: $('s-to').textContent,
+      account: $('who').dataset.address || '',
+    });
+    if (!proceed) { setStatus('Cancelled.'); $('sign').disabled = false; return; }
     setStatus('Approve the transaction in your wallet…');
     const signed = await adapter.sign(pendingTx);
     setStatus('Submitting…');
@@ -646,6 +662,7 @@ function fmtAmt(n, maxFrac = 0) { return (typeof n === 'number' && n > 0) ? n.to
 
 async function init() {
   const brand = await applyBrand();
+  brandInfo = brand;
   document.title = `${brand.name} Claim`;
   $('airdrop-badge').textContent = `🎁 ${brand.tokenSymbol} AIRDROP`;
   $('connect-note').textContent = `Connect a wallet to claim ${brand.tokenSymbol}.`;
@@ -654,6 +671,8 @@ async function init() {
   try {
     const gateConfig = await (await fetch('/api/airdrop-config')).json();
     $('hero-amount').textContent = `${fmtAmt(gateConfig.amount)} ${brand.tokenSymbol}`;
+    const amt = Number(gateConfig.amount);
+    previewReceiveAmount = amt > 0 ? `${amt.toLocaleString()} ${brand.tokenSymbol.replace(/^\$/, '')}` : '';
   } catch {}
   $('loading-overlay').hidden = true;
   if (!config.enabled) return;

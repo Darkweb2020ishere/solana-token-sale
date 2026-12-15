@@ -38,6 +38,7 @@ export async function applyBrand() {
   if (colors.line) root.setProperty('--line', colors.line);
 
   document.querySelectorAll('[data-brand="name"]').forEach((el) => { el.textContent = name; });
+  document.querySelectorAll('[data-brand="token-symbol"]').forEach((el) => { el.textContent = tokenSymbol; });
   document.querySelectorAll('[data-brand="home-link"]').forEach((el) => { el.href = siteUrl; });
   document.querySelectorAll('[data-brand="x-link"]').forEach((el) => { el.href = xUrl; });
   document.querySelectorAll('[data-brand="pinned-post-link"]').forEach((el) => { el.href = pinnedPostUrl; });
