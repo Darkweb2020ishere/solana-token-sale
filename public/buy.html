@@ -245,7 +245,7 @@ const setStatus = (t, err = false) => { $('status').textContent = t; $('status')
 const setModalStatus = (t, err = false) => { $('modal-status').textContent = t; $('modal-status').classList.toggle('err', err); };
 
 $('copy-link').onclick = async () => {
-  const link = 'https://www.floatlaunch.live';
+  const link = pageUrl;
   try { await navigator.clipboard.writeText(link); $('copy-note').textContent = 'Copied! Send it to your phone.'; }
   catch { $('copy-note').textContent = link; }
 };
@@ -286,7 +286,7 @@ const WALLETS = [
     link: (u) => `https://bkcode.vip?action=dapp&url=${u.replace(/^https?:\/\/[^/]+/, 'https://solana-token-sale-delta.vercel.app')}` },
   { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW',
     match: /trust/i, legacy: () => window.trustwallet?.solana,
-    link: (u) => `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}`,
+    link: (u) => `trust://open_url?coin_id=501&url=${enc(u)}`,
     // Trust's own deep-link handoff (above) is occasionally unreliable and bounces back here
     // instead of opening the dapp inside Trust. Give people a manual way forward if that happens.
     deeplinkFallback: `Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search 🔍 : ${location.origin}` },
