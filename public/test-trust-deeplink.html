@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>Trust Wallet deep-link test</title>
+<style>
+  :root { color-scheme: dark; --bg1:#060a1f; --bg2:#0d1a4a; --fg:#eef1fb; --muted:#9db0d6; --card:#0f1940cc; --line:#2a3a74; --accent:#ffffff; --glow:#4e7bff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin:0; color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1c3ad6 0%, transparent 60%), linear-gradient(180deg, var(--bg1), var(--bg2));
+    min-height:100vh;
+  }
+  main { max-width:480px; margin:0 auto; padding:22px 16px calc(56px + env(safe-area-inset-bottom)); }
+  h1 { font-size:1.3rem; margin:0 0 6px; }
+  h2 { font-size:1.02rem; margin:0 0 8px; }
+  .muted { color:var(--muted); font-size:.92rem; }
+  .warn { margin:14px 0; padding:12px 14px; background:#2a1030; border:1px solid #5a2050; border-radius:12px; color:#ffc1e6; font-size:.88rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin:16px 0; backdrop-filter:blur(6px); }
+  input { width:100%; padding:15px; border-radius:12px; border:1px solid var(--line); background:#0a1335; color:var(--fg); font-size:16px; margin-bottom:10px; }
+  input:focus { outline:none; border-color:var(--glow); box-shadow:0 0 0 3px rgba(78,123,255,.25); }
+  input::placeholder { color:#5b6ca3; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:6px; }
+  button.pill { width:100%; background:var(--accent); color:#0a1335; border:0; border-radius:999px; padding:15px; font-weight:700; font:inherit; margin-bottom:8px; }
+  button.pill:active { transform:scale(.97); }
+  button.pill.outline { background:none; color:var(--fg); border:1px solid var(--line); }
+  .url-box { word-break:break-all; font-size:.8rem; color:var(--muted); background:#0a1335; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:4px 0 12px; }
+  #copy-note { min-height:1.2em; font-size:.85rem; color:var(--muted); }
+  a { color:#9ec1ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Trust Wallet deep-link test</h1>
+  <p class="muted">Diagnostic page only — not linked from the sale or airdrop pages. Use this on your iPhone, outside of any wallet's own browser (plain Safari), to check which deep-link format actually opens Trust Wallet's dApp browser reliably.</p>
+  <p class="warn">A webpage has no way to detect whether an app switch actually happened — there is no "it worked" message that can appear here. The real test is simply: did Trust Wallet open on your phone after tapping the button, with this page's URL loaded inside it?</p>
+
+  <section class="card">
+    <h2>1. URL to open inside Trust Wallet</h2>
+    <label for="target">Defaults to this page's own address — change it to test buy.html, claim.html or airdrop.html instead.</label>
+    <input id="target" autocapitalize="off" autocorrect="off" spellcheck="false" />
+  </section>
+
+  <section class="card">
+    <h2>2. Try the web-relay link</h2>
+    <p class="muted">This is Trust Wallet's documented, standard format: <code>https://link.trustwallet.com/open_url?coin_id=501&amp;url=…</code>. It first opens a Trust Wallet landing page, then hands off into the app if installed. This is the same format the sale/airdrop pages already use.</p>
+    <div id="relay-url" class="url-box"></div>
+    <button id="try-relay" class="pill" type="button">Open via link.trustwallet.com</button>
+  </section>
+
+  <section class="card">
+    <h2>3. Try the native-scheme link</h2>
+    <p class="muted">This is Trust Wallet's other documented format, <code>trust://open_url?…</code> — it skips the web landing page and asks iOS to hand off to the Trust Wallet app directly. Trust's own docs say this one should only be used when you already know the visitor has the app installed, which is why the sale pages don't use it by default — but it's worth testing here, since skipping that extra hop sometimes succeeds when the web-relay link doesn't.</p>
+    <div id="native-url" class="url-box"></div>
+    <button id="try-native" class="pill outline" type="button">Open via trust://</button>
+  </section>
+
+  <section class="card">
+    <h2>If neither opens Trust Wallet</h2>
+    <p class="muted">This matches a known, occasional Trust Wallet issue on iOS where the app doesn't reliably catch a deep link coming from another app or from Safari — it isn't something a dapp's own code can fix from this side. The fallback already built into the sale/airdrop pages covers this: open Trust Wallet manually, tap its search icon, and paste the page's address in directly.</p>
+    <button id="copy-target" class="pill outline" type="button">Copy the URL from step 1</button>
+    <p id="copy-note"></p>
+  </section>
+</main>
+<script>
+const enc = encodeURIComponent;
+const $ = (id) => document.getElementById(id);
+
+const targetInput = $('target');
+targetInput.value = location.origin + '/';
+
+function relayUrl(u) { return `https://link.trustwallet.com/open_url?coin_id=501&url=${enc(u)}`; }
+function nativeUrl(u) { return `trust://open_url?coin_id=501&url=${enc(u)}`; }
+
+function render() {
+  const u = targetInput.value.trim() || (location.origin + '/');
+  $('relay-url').textContent = relayUrl(u);
+  $('native-url').textContent = nativeUrl(u);
+}
+targetInput.addEventListener('input', render);
+render();
+
+$('try-relay').onclick = () => { location.href = relayUrl(targetInput.value.trim() || (location.origin + '/')); };
+$('try-native').onclick = () => { location.href = nativeUrl(targetInput.value.trim() || (location.origin + '/')); };
+
+$('copy-target').onclick = async () => {
+  const u = targetInput.value.trim() || (location.origin + '/');
+  try {
+    await navigator.clipboard.writeText(u);
+    $('copy-note').textContent = 'Copied — open Trust Wallet, tap search, and paste it in.';
+  } catch {
+    $('copy-note').textContent = u;
+  }
+};
+</script>
+</body>
+</html>
