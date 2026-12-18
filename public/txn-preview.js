@@ -128,6 +128,9 @@ function ensureStyles() {
        to match -- this block only ever applies when .tp-android is added, so iPhone is untouched. */
     .tp-sheet.tp-android { width:100%; max-width:100%; margin:0; border-radius:22px 22px 0 0;
       min-height:90vh; max-height:90vh; }
+    /* Phantom's real Android sheet runs flush with square top corners (no curve at all) -- only
+       Backpack's keeps a rounded top on Android, handled separately below. */
+    .tp-sheet.tp-android:not(.tp-backpack) { border-radius:0; }
     .tp-sheet.tp-android .tp-scroll { overflow-y:auto; min-height:0; padding:22px 20px 6px; }
     .tp-sheet.tp-backpack.tp-android { width:100%; max-width:100%; margin:0; border-radius:30px 30px 0 0;
       min-height:96vh; max-height:96vh; }
@@ -148,7 +151,7 @@ function ensureStyles() {
     .tp-android .tp-footnote { font-size:.9rem; margin-top:14px; }
     .tp-android .tp-warn-line { font-size:.92rem; margin:0 0 10px; }
     .tp-android .tp-btn { padding:16px; font-size:1.08rem; }
-    .tp-android .tp-btns-wrap { padding:14px 20px calc(18px + env(safe-area-inset-bottom, 0px)); }
+    .tp-android .tp-btns-wrap { padding:6px 20px calc(8px + env(safe-area-inset-bottom, 0px)); }
 
     .tp-android .tp-heading-title { font-size:1.22rem; margin-bottom:16px; }
     .tp-android .tp-bp-icons { gap:40px; padding:26px 0 16px; }
@@ -203,7 +206,7 @@ function ensureStyles() {
     .tp-backpack.tp-android .tp-aa-toggle { width:34px; height:19px; }
     .tp-backpack.tp-android .tp-aa-toggle::after { width:15px; height:15px; }
     .tp-backpack.tp-android .tp-btn { padding:13px; font-size:.92rem; }
-    .tp-backpack.tp-android .tp-btns-wrap { padding:8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
+    .tp-backpack.tp-android .tp-btns-wrap { padding:4px 16px calc(4px + env(safe-area-inset-bottom, 0px)); }
   `;
   document.head.appendChild(style);
 }
