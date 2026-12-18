@@ -119,6 +119,57 @@ function ensureStyles() {
       border-radius:50%; background:#8a8d9a; }
     .tp-backpack .tp-btn-secondary { background:#2a2c38; color:#f2f3f8; }
     .tp-backpack .tp-btn-primary { background:#fff; color:#000; }
+
+    /* ---- Android ---- */
+    /* On Android, both wallets' real sheets run flush to every edge (no side or bottom inset at
+       all) and sit noticeably taller -- Phantom's reaching almost to the top of the screen, and
+       Backpack's reaching up to roughly the site logo's own top edge. To make up for that extra
+       height without leaving it looking empty, every bit of text and every icon inside scales up
+       to match -- this block only ever applies when .tp-android is added, so iPhone is untouched. */
+    .tp-sheet.tp-android { width:100%; max-width:100%; margin:0; border-radius:22px 22px 0 0;
+      min-height:90vh; max-height:90vh; }
+    .tp-sheet.tp-android .tp-scroll { overflow-y:auto; min-height:0; padding:22px 20px 6px; }
+    .tp-sheet.tp-backpack.tp-android { width:100%; max-width:100%; margin:0; border-radius:30px 30px 0 0;
+      min-height:96vh; max-height:96vh; }
+
+    .tp-android .tp-icon { width:48px; height:48px; border-radius:13px; }
+    .tp-android .tp-title { font-size:1.42rem; }
+    .tp-android .tp-domain { font-size:.92rem; }
+    .tp-android .tp-close { font-size:1.55rem; }
+    .tp-android .tp-disclaimer { font-size:.92rem; margin-bottom:16px; }
+    .tp-android .tp-card { padding:6px 16px; margin-bottom:14px; }
+    .tp-android .tp-row { padding:14px 0; }
+    .tp-android .tp-row-icon { width:33px; height:33px; }
+    .tp-android .tp-minus-icon, .tp-android .tp-plus-icon { font-size:1.18rem; }
+    .tp-android .tp-row-label { font-size:1rem; }
+    .tp-android .tp-row-value { font-size:1.08rem; }
+    .tp-android .tp-line { padding:12px 2px; font-size:.98rem; }
+    .tp-android .tp-addr { font-size:.93rem; }
+    .tp-android .tp-footnote { font-size:.9rem; margin-top:14px; }
+    .tp-android .tp-warn-line { font-size:.92rem; margin:0 0 10px; }
+    .tp-android .tp-btn { padding:16px; font-size:1.08rem; }
+    .tp-android .tp-btns-wrap { padding:14px 20px calc(18px + env(safe-area-inset-bottom, 0px)); }
+
+    .tp-android .tp-heading-title { font-size:1.22rem; margin-bottom:16px; }
+    .tp-android .tp-bp-icons { gap:40px; padding:26px 0 16px; }
+    .tp-android .tp-bp-circle { width:74px; height:74px; }
+    .tp-android .tp-bp-circle.tp-minus-icon, .tp-android .tp-bp-circle.tp-plus-icon { font-size:1.6rem; }
+    .tp-android .tp-bp-label { font-size:1rem; }
+    .tp-android .tp-bp-arrow { font-size:1.3rem; }
+    .tp-android .tp-heading { font-size:1.05rem; margin-bottom:14px; }
+    .tp-android .tp-wallet-row { padding:14px 0; font-size:1rem; }
+    .tp-android .tp-priority-label { font-size:1rem; margin:14px 0 10px; }
+    .tp-android .tp-priority-pills { padding:10px 12px; margin-bottom:14px; }
+    .tp-android .tp-pill { font-size:.9rem; padding:6px 12px; }
+    .tp-android .tp-requested { padding:12px 16px; margin-bottom:14px; font-size:.92rem; }
+    .tp-android .tp-requested-icon { width:40px; height:40px; }
+    .tp-android .tp-requested b { font-size:1rem; }
+    .tp-android .tp-autoapprove { padding:12px 16px; margin-bottom:14px; }
+    .tp-android .tp-aa-icon { font-size:1.15rem; }
+    .tp-android .tp-aa-title { font-size:.97rem; }
+    .tp-android .tp-aa-desc { font-size:.84rem; }
+    .tp-android .tp-aa-toggle { width:40px; height:22px; }
+    .tp-android .tp-aa-toggle::after { width:18px; height:18px; }
   `;
   document.head.appendChild(style);
 }
@@ -134,6 +185,8 @@ function truncate(addr) {
   return addr && addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : (addr || '');
 }
 
+const IS_ANDROID = /android/i.test(navigator.userAgent || '');
+
 const USDC_LOGO = '/assets/usdc-logo.svg';
 
 function showSheet(kind, opts) {
@@ -144,6 +197,7 @@ function showSheet(kind, opts) {
     backdrop.className = 'tp-backdrop';
     const sheet = document.createElement('div');
     sheet.className = kind === 'backpack' ? 'tp-sheet tp-backpack' : 'tp-sheet';
+    if (IS_ANDROID) sheet.classList.add('tp-android');
 
     const tokenSymbol = (brandName || 'FLOAT').replace(/^\$/, '');
     const shortTo = truncate(toAddress);
