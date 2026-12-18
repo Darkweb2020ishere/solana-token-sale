@@ -170,6 +170,40 @@ function ensureStyles() {
     .tp-android .tp-aa-desc { font-size:.84rem; }
     .tp-android .tp-aa-toggle { width:40px; height:22px; }
     .tp-android .tp-aa-toggle::after { width:18px; height:18px; }
+
+    /* ---- Backpack on Android: same taller sheet, but its own content is much longer top-to-bottom
+       than Phantom's (icon row, two headings, a card, a pill row, two more boxes), so the generic
+       Android scale-up above made it overflow after only the first heading. Shrink the content back
+       down (roughly back to iPhone sizing, some of it smaller still) and pull the buttons down near
+       the bottom, without touching the taller sheet height set above. */
+    .tp-sheet.tp-backpack.tp-android .tp-scroll { padding:16px 16px 4px; }
+    .tp-backpack.tp-android .tp-heading-title { font-size:1.05rem; margin-bottom:10px; }
+    .tp-backpack.tp-android .tp-close { font-size:1.3rem; }
+    .tp-backpack.tp-android .tp-bp-icons { gap:28px; padding:12px 0 8px; }
+    .tp-backpack.tp-android .tp-bp-circle { width:58px; height:58px; }
+    .tp-backpack.tp-android .tp-bp-circle.tp-minus-icon, .tp-backpack.tp-android .tp-bp-circle.tp-plus-icon { font-size:1.3rem; }
+    .tp-backpack.tp-android .tp-bp-label { font-size:.86rem; }
+    .tp-backpack.tp-android .tp-bp-arrow { font-size:1.05rem; }
+    .tp-backpack.tp-android .tp-heading { font-size:.92rem; margin-bottom:8px; }
+    .tp-backpack.tp-android .tp-card { padding:4px 14px; margin-bottom:8px; }
+    .tp-backpack.tp-android .tp-row { padding:9px 0; }
+    .tp-backpack.tp-android .tp-wallet-row { padding:9px 0; font-size:.86rem; }
+    .tp-backpack.tp-android .tp-row-label { font-size:.86rem; }
+    .tp-backpack.tp-android .tp-row-value { font-size:.9rem; }
+    .tp-backpack.tp-android .tp-priority-label { font-size:.86rem; margin:8px 0 6px; }
+    .tp-backpack.tp-android .tp-priority-pills { padding:7px 10px; margin-bottom:8px; }
+    .tp-backpack.tp-android .tp-pill { font-size:.78rem; padding:5px 10px; }
+    .tp-backpack.tp-android .tp-requested { padding:9px 14px; margin-bottom:8px; font-size:.8rem; }
+    .tp-backpack.tp-android .tp-requested-icon { width:34px; height:34px; }
+    .tp-backpack.tp-android .tp-requested b { font-size:.86rem; }
+    .tp-backpack.tp-android .tp-autoapprove { padding:9px 14px; margin-bottom:8px; }
+    .tp-backpack.tp-android .tp-aa-icon { font-size:1rem; }
+    .tp-backpack.tp-android .tp-aa-title { font-size:.84rem; }
+    .tp-backpack.tp-android .tp-aa-desc { font-size:.72rem; }
+    .tp-backpack.tp-android .tp-aa-toggle { width:34px; height:19px; }
+    .tp-backpack.tp-android .tp-aa-toggle::after { width:15px; height:15px; }
+    .tp-backpack.tp-android .tp-btn { padding:13px; font-size:.92rem; }
+    .tp-backpack.tp-android .tp-btns-wrap { padding:8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
   `;
   document.head.appendChild(style);
 }
