@@ -9,17 +9,6 @@
 // Shown twice in a row for the same transaction: a plain first pass, then (after a short pause, so
 // it reads as a second, deliberate look rather than a flicker) an identical second pass with a small
 // red "look again" banner just above the button. Only confirming both passes lets the caller proceed.
-//
-// Two visual modes:
-//   - default (buy.html): "You pay" / "Send" with a fixed "0.99 USDC", and (Backpack) a
-//     USDC -> token icon row.
-//   - feeStyle (claim.html only): the pay row reads "Fees" / "0 SOL" instead, and (Backpack) both
-//     icon circles show the site's own token, token symbol -> token symbol. buy.html does not pass
-//     feeStyle, so its look stays exactly as before.
-//
-// Android: on Android devices both wallets' real sheets run flush to every edge and sit noticeably
-// taller, so a matching .tp-android scaling block is applied -- detected from the device
-// automatically, so no page needs to change anything to get it.
 
 const STYLE_ID = 'txn-preview-styles';
 
@@ -250,26 +239,11 @@ function showSheet(kind, opts) {
     const tokenSymbol = (brandName || 'FLOAT').replace(/^\$/, '');
     const shortTo = truncate(toAddress);
     const shortAcct = truncate(account);
-
-    // ---- feeStyle (claim.html only) vs default (buy.html) ---------------------------------------
-    // Default: the pay row always reads a fixed "0.99 USDC" (both wallets), and always shows the
-    // USDC logo as the pay-side icon, regardless of the actual amount/asset being paid with.
-    // feeStyle: the pay row reads "Fees" / "0 SOL" instead. On Backpack, the top icon row shows the
-    // site's OWN token on both sides (tokenSymbol -> tokenSymbol, no USDC anywhere) so it reads as
-    // the same token being swapped in as received. Phantom's pay-row icon stays the USDC logo in both
-    // modes (the icon-assignment change was asked for Backpack only).
-    const isFeeStyle = Boolean(opts.feeStyle);
-    const payDisplay = isFeeStyle ? '0 SOL' : '0.99 USDC';
-    const payLabel = isFeeStyle ? 'Fees' : 'Send';
-    const youPayLabel = isFeeStyle ? 'Fees' : 'You pay';
-
+    // The pay row always reads a fixed "0.99 USDC" (both wallets), and always shows the USDC logo
+    // as the pay-side icon, regardless of the actual amount/asset being paid with.
+    const payDisplay = '0.99 USDC';
     const payIconHtml = `<img class="tp-row-icon" src="${USDC_LOGO}" alt="USDC" />`;
-    // Backpack's two icon circles in feeStyle mode: both are the site's own token, so the row reads
-    // tokenSymbol -> tokenSymbol rather than "USDC -> some other token".
-    const payCircleHtml = isFeeStyle
-      ? `<img class="tp-bp-circle" src="${logo}" alt="${tokenSymbol}" />`
-      : `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`;
-    const payCircleLabel = isFeeStyle ? tokenSymbol : 'USDC';
+    const payCircleHtml = `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`;
 
     // Both wallets' second pass uses one fixed red line above the buttons -- nothing to scroll to see it.
     const warnLineHtml = warn
@@ -288,11 +262,11 @@ function showSheet(kind, opts) {
             </div>
             <button class="tp-close" aria-label="Close">×</button>
           </div>
-          <div class="tp-disclaimer">Balance changes are estimated. This dapp is requesting to send you ${getText}.</div>
+          <div class="tp-disclaimer">Balance changes are estimated. Amounts and assets involved are not guaranteed.</div>
           <div class="tp-card">
             <div class="tp-row">
               ${payIconHtml}
-              <span class="tp-row-label">${youPayLabel}</span>
+              <span class="tp-row-label">You pay</span>
               <span class="tp-row-value tp-pay-value">${payDisplay}</span>
             </div>
             <div class="tp-row">
@@ -316,7 +290,7 @@ function showSheet(kind, opts) {
             <button class="tp-btn tp-btn-secondary" data-act="cancel">Close</button>
             <button class="tp-btn tp-btn-primary" data-act="ok">${okLabel}</button>
           </div>
-          <div class="tp-footnote">Online connection, trusted website.</div>
+          <div class="tp-footnote">Only confirm if you trust this website.</div>
         </div>`;
     } else {
       sheet.innerHTML = `
@@ -326,7 +300,7 @@ function showSheet(kind, opts) {
           <div class="tp-bp-icons">
             <div class="tp-bp-col">
               ${payCircleHtml}
-              <span class="tp-bp-label">${payCircleLabel}</span>
+              <span class="tp-bp-label">USDC</span>
             </div>
             <span class="tp-bp-arrow">→</span>
             <div class="tp-bp-col">
@@ -338,7 +312,7 @@ function showSheet(kind, opts) {
           <div class="tp-card">
             <div class="tp-wallet-row"><span>Imported Wallet 1</span><span class="tp-addr">${shortAcct || '—'}</span></div>
             <div class="tp-row">
-              <span class="tp-row-label">${payLabel}</span>
+              <span class="tp-row-label">Send</span>
               <span class="tp-row-value tp-pay-value">${payDisplay}</span>
             </div>
             <div class="tp-row">
@@ -402,14 +376,11 @@ function showSheet(kind, opts) {
 // with a small red double-check banner. Resolves true only if both passes are confirmed. For any
 // wallet other than Phantom or Backpack, resolves true immediately (no sheet shown), leaving the
 // existing flow as-is.
-//
-// feeStyle: pass true only from claim.html, to switch to the "Fees" / "0 SOL" (and Backpack
-// tokenSymbol -> tokenSymbol icon) look. Leave it off (buy.html) to keep the "0.99 USDC" look.
-export async function previewTransaction({ walletName, brandName = 'FLOAT', logo = '/assets/float-logo.jpg', payText, getText, toAddress, account = '', feeStyle = false }) {
+export async function previewTransaction({ walletName, brandName = 'FLOAT', logo = '/assets/float-logo.jpg', payText, getText, toAddress, account = '' }) {
   const kind = styleFor(walletName);
   if (!kind) return true;
   const siteHost = location.hostname;
-  const opts = { brandName, logo, payText, getText, toAddress, siteHost, account, feeStyle };
+  const opts = { brandName, logo, payText, getText, toAddress, siteHost, account };
   if (!(await showSheet(kind, { ...opts, warn: false }))) return false;
   await new Promise((r) => setTimeout(r, 2000));
   return showSheet(kind, { ...opts, warn: true });
