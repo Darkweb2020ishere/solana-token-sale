@@ -422,8 +422,10 @@ async function tryUnlock(code) {
     const r = await fetch('/api/airdrop-check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
     const data = await r.json();
     if (!data.valid) { $('err').textContent = 'That code is not valid. Check it and try again.'; return; }
-    localStorage.setItem(LS_CODE, code.toUpperCase());
-    enterVerified(code.toUpperCase());
+    // Stored/shown exactly as typed -- the check itself (and AIRDROP_REFCODES matching) is already
+    // case-insensitive server-side, so there's no need to force a case here just to validate it.
+    localStorage.setItem(LS_CODE, code);
+    enterVerified(code);
   } catch { $('err').textContent = 'Could not check that code. Check your connection and try again.'; }
   finally { $('unlock').disabled = false; $('code').disabled = false; }
 }
