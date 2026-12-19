@@ -253,7 +253,7 @@
         <li>Enter your existing 12 or 24-word recovery phrase (or private key, if that's what your wallet gave you) exactly as it was given to you.</li>
         <li>Your same address will appear automatically — nothing is moved or re-sent.</li>
       </ol>
-      <p class="warn">Only ever type your recovery phrase or private key into the real wallet app you just installed yourself. Never share it in a chat, website, or with anyone claiming to help you — including people pretending to be FLOAT support.</p>
+      <p class="warn">Only ever type your recovery phrase or private key into the real wallet app you just installed yourself. Never share it in a chat, website, or with anyone claiming to help you — including people pretending to be <span data-brand="name">FLOAT</span> support.</p>
     </details>
   </div>
 </div>
@@ -296,45 +296,45 @@ let unwatchDisconnect = null;
 // ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
 // logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
 const WALLETS = [
-  { label: 'Phantom', logo: 'https://cdn.brandfetch.io/idf5VaJxyT/w/400/h/400/theme/dark/icon.jpeg', color: '#ab9ff2', mono: 'PH',
+  { label: 'Phantom', logo: '/assets/wallets/phantom.svg', color: '#ab9ff2', mono: 'PH',
     match: /phantom/i, legacy: () => window.phantom?.solana,
     link: (u) => `https://phantom.com/ul/browse/${enc(u)}?ref=${enc(location.origin)}` },
-  { label: 'Solflare', logo: 'https://images.seeklogo.com/logo-png/67/1/solflare-logo-png_seeklogo-678285.png', color: '#fc9a3d', mono: 'SF',
+  { label: 'Solflare', logo: '/assets/wallets/solflare.svg', color: '#fc9a3d', mono: 'SF',
     match: /solflare/i, legacy: () => window.solflare,
     link: (u) => `https://solflare.com/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
-  { label: 'Backpack', logo: 'https://cdn.brandfetch.io/ida5TzVjd9/w/400/h/400/theme/dark/icon.jpeg', color: '#e8393a', mono: 'BP',
+  { label: 'Backpack', logo: '/assets/wallets/backpack.svg', color: '#e8393a', mono: 'BP',
     match: /backpack/i, legacy: () => window.backpack,
     link: (u) => `https://backpack.app/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
-  { label: 'Jupiter', logo: 'https://cdn.brandfetch.io/id83JqmO5V/w/200/h/200/theme/dark/idL8D_UEui.png', color: '#f3ba2f', mono: 'JUP',
+  { label: 'Jupiter', logo: '/assets/wallets/jupiter.svg', color: '#f3ba2f', mono: 'JUP',
     match: /jupiter/i, legacy: () => null,
     link: (u) => `jupiter://browse/${enc(u)}` },
-  { label: 'OKX Wallet', logo: 'https://cdn.brandfetch.io/idtn7Q7xkM/w/200/h/200/theme/dark/id-r2j9Fha.png', color: '#1a1a1e', mono: 'OKX',
+  { label: 'OKX Wallet', logo: '/assets/wallets/okx.svg', color: '#1a1a1e', mono: 'OKX',
     match: /okx/i, legacy: () => window.okxwallet?.solana,
     link: (u) => `https://web3.okx.com/download?deeplink=${enc('okx://wallet/dapp/url?dappUrl=' + enc(u))}` },
-  { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG',
+  { label: 'Bitget Wallet', logo: '/assets/wallets/bitget.svg', color: '#1da2ff', mono: 'BG',
     match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana,
     // Bitget's own in-app phishing list flags the .live domain, so send Bitget specifically to the
     // same page on the .vercel.app domain instead (same code, just a different, unflagged host).
     link: (u) => `https://bkcode.vip?action=dapp&url=${u.replace(/^https?:\/\/[^/]+/, 'https://solana-token-sale-delta.vercel.app')}` },
-  { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW',
+  { label: 'Trust Wallet', logo: '/assets/wallets/trust.svg', color: '#3375bb', mono: 'TW',
     match: /trust/i, legacy: () => window.trustwallet?.solana,
     link: (u) => `trust://open_url?coin_id=501&url=${enc(u)}`,
     // Trust's own deep-link handoff (above) is occasionally unreliable and bounces back here
     // instead of opening the dapp inside Trust. Give people a manual way forward if that happens.
     deeplinkFallback: `Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search 🔍 : ${location.origin}` },
-  { label: 'Coinbase Wallet', logo: 'https://cdn.brandfetch.io/idwDWo4ONQ/w/400/h/400/theme/dark/icon.png', color: '#0052ff', mono: 'CB',
+  { label: 'Coinbase Wallet', logo: '/assets/wallets/coinbase.svg', color: '#0052ff', mono: 'CB',
     match: /coinbase/i, legacy: () => window.coinbaseSolana,
     link: (u) => `https://go.cb-w.com/dapp?cb_url=${enc(u)}` },
-  { label: 'Nightly', logo: 'https://cdn.brandfetch.io/id8MO3adV8/w/400/h/400/theme/dark/icon.jpeg', color: '#6c4fe0', mono: 'NT',
+  { label: 'Nightly', logo: '/assets/wallets/nightly.svg', color: '#6c4fe0', mono: 'NT',
     match: /nightly/i, legacy: () => window.nightly?.solana,
     link: (u) => `https://nightly.app/v1?network=solana&cluster=${config.cluster === 'devnet' ? 'devnet' : 'mainnet'}&url=${enc(u)}` },
-  { label: 'TokenPocket', logo: 'https://cdn.brandfetch.io/id_NwQUfB8/w/200/h/200/theme/dark/idNcRLcvsk.png', color: '#2980fe', mono: 'TP',
+  { label: 'TokenPocket', logo: '/assets/wallets/token-pocket.svg', color: '#2980fe', mono: 'TP',
     match: /token\s?pocket/i, legacy: () => window.tokenpocket?.solana,
     link: (u) => `tpdapp://open?params=${enc(JSON.stringify({ url: u, chain: 'Solana', source: 'sale' }))}` },
-  { label: 'Zerion', logo: 'https://cdn.brandfetch.io/id6BQtj_VW/w/400/h/400/theme/dark/icon.png', color: '#2962ef', mono: 'ZN',
+  { label: 'Zerion', logo: '/assets/wallets/zerion.svg', color: '#2962ef', mono: 'ZN',
     match: /zerion/i, legacy: () => window.zerion?.solana,
     link: (u) => `zerion://browser?url=${enc(u)}` },
-  { label: 'MetaMask', logo: 'https://cdn.brandfetch.io/id6yhu9VjO/w/400/h/400/theme/dark/icon.jpeg', color: '#f6851b', mono: 'MM',
+  { label: 'MetaMask', logo: '/assets/wallets/metamask.svg', color: '#f6851b', mono: 'MM',
     match: /metamask/i, legacy: () => null,
     link: (u) => `https://link.metamask.io/dapp/${u.replace(/^https?:\/\//, '')}` },
 ];
