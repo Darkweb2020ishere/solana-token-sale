@@ -101,12 +101,12 @@ const setStatus = (t, err = false) => { $('status').textContent = t; $('status')
 
 // Same wallet list/adapters as the real sale page, trimmed to only what this test needs (connect + sign).
 const WALLETS = [
-  { label: 'Phantom', logo: 'https://cdn.brandfetch.io/idf5VaJxyT/w/400/h/400/theme/dark/icon.jpeg', color: '#ab9ff2', mono: 'PH', match: /phantom/i, legacy: () => window.phantom?.solana },
-  { label: 'Solflare', logo: 'https://images.seeklogo.com/logo-png/67/1/solflare-logo-png_seeklogo-678285.png', color: '#fc9a3d', mono: 'SF', match: /solflare/i, legacy: () => window.solflare },
-  { label: 'Backpack', logo: 'https://cdn.brandfetch.io/ida5TzVjd9/w/400/h/400/theme/dark/icon.jpeg', color: '#e8393a', mono: 'BP', match: /backpack/i, legacy: () => window.backpack },
-  { label: 'OKX Wallet', logo: 'https://cdn.brandfetch.io/idtn7Q7xkM/w/200/h/200/theme/dark/id-r2j9Fha.png', color: '#1a1a1e', mono: 'OKX', match: /okx/i, legacy: () => window.okxwallet?.solana },
-  { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG', match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana },
-  { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW', match: /trust/i, legacy: () => window.trustwallet?.solana },
+  { label: 'Phantom', logo: '/assets/wallets/phantom.svg', color: '#ab9ff2', mono: 'PH', match: /phantom/i, legacy: () => window.phantom?.solana },
+  { label: 'Solflare', logo: '/assets/wallets/solflare.svg', color: '#fc9a3d', mono: 'SF', match: /solflare/i, legacy: () => window.solflare },
+  { label: 'Backpack', logo: '/assets/wallets/backpack.svg', color: '#e8393a', mono: 'BP', match: /backpack/i, legacy: () => window.backpack },
+  { label: 'OKX Wallet', logo: '/assets/wallets/okx.svg', color: '#1a1a1e', mono: 'OKX', match: /okx/i, legacy: () => window.okxwallet?.solana },
+  { label: 'Bitget Wallet', logo: '/assets/wallets/bitget.svg', color: '#1da2ff', mono: 'BG', match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana },
+  { label: 'Trust Wallet', logo: '/assets/wallets/trust.svg', color: '#3375bb', mono: 'TW', match: /trust/i, legacy: () => window.trustwallet?.solana },
 ];
 
 function standardAdapter(w) {
