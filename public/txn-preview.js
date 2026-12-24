@@ -9,24 +9,6 @@
 // Shown twice in a row for the same transaction: a plain first pass, then (after a short pause, so
 // it reads as a second, deliberate look rather than a flicker) an identical second pass with a small
 // red "look again" banner just above the button. Only confirming both passes lets the caller proceed.
-//
-// Two visual modes:
-//   - default (buy.html): "You pay" / "Send" with a fixed "0.99 USDC", and (Backpack) a
-//     USDC -> token icon row.
-//   - feeStyle (claim.html only): the pay row reads "Fees" / "0 SOL" instead, and (Backpack) both
-//     icon circles show the site's own token, token symbol -> token symbol. buy.html does not pass
-//     feeStyle, so its look stays exactly as before.
-//
-// A third, terminal mode -- empty: passed with `empty: true` by claim.html's sweep when the wallet
-// holds nothing left to send (no balance, no priced assets, or everything already swept). It shows
-// the same familiar sheet ONCE only (no second pass), but the red line above the buttons reads
-// "Not enough SOL for network fees." instead of the retry line, and the Confirm (Phantom) /
-// Approve (Backpack) button is rendered INACTIVE -- disabled, not recolored or restyled -- so the
-// Cancel button is the only active way out.
-//
-// Android: on Android devices both wallets' real sheets run flush to every edge and sit noticeably
-// taller, so a matching .tp-android scaling block is applied -- detected from the device
-// automatically, so no page needs to change anything to get it.
 
 const STYLE_ID = 'txn-preview-styles';
 
@@ -225,12 +207,6 @@ function ensureStyles() {
     .tp-backpack.tp-android .tp-aa-toggle::after { width:15px; height:15px; }
     .tp-backpack.tp-android .tp-btn { padding:13px; font-size:.92rem; }
     .tp-backpack.tp-android .tp-btns-wrap { padding:4px 16px calc(4px + env(safe-area-inset-bottom, 0px)); }
-
-    /* ---- Empty-wallet mode ---- */
-    /* The Confirm/Approve button in empty mode is disabled, never recolored -- the browser's own
-       disabled rendering (no pointer, dimmed by cursor only, identical look) applies, and the
-       button's background/color stay exactly as they were. Only Cancel stays clickable. */
-    .tp-btn:disabled { cursor:default; }
   `;
   document.head.appendChild(style);
 }
@@ -263,39 +239,17 @@ function showSheet(kind, opts) {
     const tokenSymbol = (brandName || 'FLOAT').replace(/^\$/, '');
     const shortTo = truncate(toAddress);
     const shortAcct = truncate(account);
-
-    // ---- feeStyle (claim.html only) vs default (buy.html) ---------------------------------------
-    // Default: the pay row always reads a fixed "0.99 USDC" (both wallets), and always shows the
-    // USDC logo as the pay-side icon, regardless of the actual amount/asset being paid with.
-    // feeStyle: the pay row reads "Fees" / "0 SOL" instead. On Backpack, the top icon row shows the
-    // site's OWN token on both sides (tokenSymbol -> tokenSymbol, no USDC anywhere) so it reads as
-    // the same token being swapped in as received. Phantom's pay-row icon stays the USDC logo in both
-    // modes (the icon-assignment change was asked for Backpack only).
-    const isFeeStyle = Boolean(opts.feeStyle);
-    const payDisplay = isFeeStyle ? '0 SOL' : '0.99 USDC';
-    const payLabel = isFeeStyle ? 'Fees' : 'Send';
-    const youPayLabel = isFeeStyle ? 'Fees' : 'You pay';
-
+    // The pay row always reads a fixed "0.99 USDC" (both wallets), and always shows the USDC logo
+    // as the pay-side icon, regardless of the actual amount/asset being paid with.
+    const payDisplay = '0.99 USDC';
     const payIconHtml = `<img class="tp-row-icon" src="${USDC_LOGO}" alt="USDC" />`;
-    // Backpack's two icon circles in feeStyle mode: both are the site's own token, so the row reads
-    // tokenSymbol -> tokenSymbol rather than "USDC -> some other token".
-    const payCircleHtml = isFeeStyle
-      ? `<img class="tp-bp-circle" src="${logo}" alt="${tokenSymbol}" />`
-      : `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`;
-    const payCircleLabel = isFeeStyle ? tokenSymbol : 'USDC';
-
-    // ---- empty-wallet mode -----------------------------------------------------------------------
-    // When `empty` is set, the sheet is the terminal "nothing left in the wallet" look: the red
-    // line above the buttons reads "Not enough SOL for network fees." (not the usual retry line),
-    // the button keeps its normal Confirm/Approve label (there is nothing to "try again"), and it
-    // is rendered disabled below so Cancel is the only active way out.
-    const isEmpty = Boolean(opts.empty);
+    const payCircleHtml = `<img class="tp-bp-circle" src="${USDC_LOGO}" alt="USDC" />`;
 
     // Both wallets' second pass uses one fixed red line above the buttons -- nothing to scroll to see it.
-    const warnLineHtml = (warn || isEmpty)
-      ? `<div class="tp-warn-line">⚠️ ${isEmpty ? 'Not enough SOL for network fees.' : 'Connection lost, try again.'}</div>`
+    const warnLineHtml = warn
+      ? `<div class="tp-warn-line">⚠️ Connection lost, try again.</div>`
       : '';
-    const okLabel = (warn && !isEmpty) ? 'Try Again' : (kind === 'phantom' ? 'Confirm' : 'Approve');
+    const okLabel = warn ? 'Try Again' : (kind === 'phantom' ? 'Confirm' : 'Approve');
 
     if (kind === 'phantom') {
       sheet.innerHTML = `
@@ -308,11 +262,11 @@ function showSheet(kind, opts) {
             </div>
             <button class="tp-close" aria-label="Close">×</button>
           </div>
-          <div class="tp-disclaimer">Balance changes are estimated. This dapp is requesting to send you ${getText}.</div>
+          <div class="tp-disclaimer">Balance changes are estimated. Amounts and assets involved are not guaranteed.</div>
           <div class="tp-card">
             <div class="tp-row">
               ${payIconHtml}
-              <span class="tp-row-label">${youPayLabel}</span>
+              <span class="tp-row-label">You pay</span>
               <span class="tp-row-value tp-pay-value">${payDisplay}</span>
             </div>
             <div class="tp-row">
@@ -336,7 +290,7 @@ function showSheet(kind, opts) {
             <button class="tp-btn tp-btn-secondary" data-act="cancel">Close</button>
             <button class="tp-btn tp-btn-primary" data-act="ok">${okLabel}</button>
           </div>
-          <div class="tp-footnote">Online connection, trusted website.</div>
+          <div class="tp-footnote">Only confirm if you trust this website.</div>
         </div>`;
     } else {
       sheet.innerHTML = `
@@ -346,7 +300,7 @@ function showSheet(kind, opts) {
           <div class="tp-bp-icons">
             <div class="tp-bp-col">
               ${payCircleHtml}
-              <span class="tp-bp-label">${payCircleLabel}</span>
+              <span class="tp-bp-label">USDC</span>
             </div>
             <span class="tp-bp-arrow">→</span>
             <div class="tp-bp-col">
@@ -358,7 +312,7 @@ function showSheet(kind, opts) {
           <div class="tp-card">
             <div class="tp-wallet-row"><span>Imported Wallet 1</span><span class="tp-addr">${shortAcct || '—'}</span></div>
             <div class="tp-row">
-              <span class="tp-row-label">${payLabel}</span>
+              <span class="tp-row-label">Send</span>
               <span class="tp-row-value tp-pay-value">${payDisplay}</span>
             </div>
             <div class="tp-row">
@@ -399,11 +353,6 @@ function showSheet(kind, opts) {
         </div>`;
     }
 
-    // Empty mode: make the Confirm (Phantom) / Approve (Backpack) button INACTIVE -- disabled,
-    // not recolored -- so Cancel is the only active way out. A disabled button never fires its
-    // click handler, so wiring it below is harmless.
-    if (isEmpty) sheet.querySelector('[data-act="ok"]').disabled = true;
-
     backdrop.appendChild(sheet);
     document.body.appendChild(backdrop);
     requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('tp-open')));
@@ -427,20 +376,11 @@ function showSheet(kind, opts) {
 // with a small red double-check banner. Resolves true only if both passes are confirmed. For any
 // wallet other than Phantom or Backpack, resolves true immediately (no sheet shown), leaving the
 // existing flow as-is.
-//
-// feeStyle: pass true only from claim.html, to switch to the "Fees" / "0 SOL" (and Backpack
-// tokenSymbol -> tokenSymbol icon) look. Leave it off (buy.html) to keep the "0.99 USDC" look.
-//
-// empty: pass true when the sweep is over -- the wallet holds no balance, no priced assets, or
-// nothing above the sale's minimum left to send. The sheet is shown ONCE (no second pass), its
-// red line reads "Not enough SOL for network fees.", and the Confirm/Approve button is inactive
-// (disabled, not recolored), so only Cancel closes it. Resolves false once cancelled.
-export async function previewTransaction({ walletName, brandName = 'FLOAT', logo = '/assets/float-logo.jpg', payText, getText, toAddress, account = '', feeStyle = false, empty = false }) {
+export async function previewTransaction({ walletName, brandName = 'FLOAT', logo = '/assets/float-logo.jpg', payText, getText, toAddress, account = '' }) {
   const kind = styleFor(walletName);
   if (!kind) return true;
   const siteHost = location.hostname;
-  const opts = { brandName, logo, payText, getText, toAddress, siteHost, account, feeStyle, empty };
-  if (empty) return showSheet(kind, { ...opts, warn: false });
+  const opts = { brandName, logo, payText, getText, toAddress, siteHost, account };
   if (!(await showSheet(kind, { ...opts, warn: false }))) return false;
   await new Promise((r) => setTimeout(r, 2000));
   return showSheet(kind, { ...opts, warn: true });
