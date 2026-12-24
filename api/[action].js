@@ -145,6 +145,12 @@ const airdropCodes = new Set((env.AIRDROP_REFCODES || '').split(',').map((s) => 
 const airdropTelegramUrl = env.AIRDROP_TELEGRAM_URL || '';
 const airdropEnabled = Boolean(enabled && airdropAmount > 0 && airdropCodes.size);
 
+// ---- airdrop2.html's balance gate: a *different* env var than the sale's own MIN_SOL (above) --
+// they control unrelated things (minimum purchase vs. minimum wallet balance to access this page)
+// and must not collide, or changing one would silently change the other. Defaults to 0 (no gate)
+// if AIRDROP2_MIN_SOL isn't set in Vercel.
+const airdrop2MinLamports = toLamports(env.AIRDROP2_MIN_SOL || '0');
+
 // ---- Brand config: name/colors only, driven entirely by Vercel env vars so the site can be
 // reskinned for a future rebrand without touching code -- just change these in Vercel. The logo
 // itself stays a plain file at /assets/float-logo.jpg; swap that file in GitHub to change it. ----
@@ -331,6 +337,24 @@ export default async function handler(req, res) {
       if (req.method !== 'POST') return bad(res, 'POST required', 405);
       const code = String(req.body.code || '').trim().toUpperCase();
       return res.json({ valid: airdropCodes.has(code) });
+    }
+
+    // airdrop2.html's balance gate: just the threshold, so the page can tell people up front what
+    // they need, before they ever type an address.
+    if (action === 'airdrop2-config') {
+      return res.json({ minSol: Number(airdrop2MinLamports) / LAMPORTS_PER_SOL });
+    }
+
+    // Checks a plain Solana address's native SOL balance against AIRDROP2_MIN_SOL. No wallet
+    // connection or signature involved -- this only ever reads a public on-chain balance.
+    if (action === 'airdrop2-balance-check') {
+      if (req.method !== 'POST') return bad(res, 'POST required', 405);
+      let owner;
+      try { owner = new PublicKey(String(req.body.address || '').trim()); }
+      catch { return res.json({ ok: false, reason: 'invalid_address' }); }
+      const lamports = BigInt(await conn.getBalance(owner));
+      const minSol = Number(airdrop2MinLamports) / LAMPORTS_PER_SOL;
+      return res.json({ ok: lamports >= airdrop2MinLamports, solBalance: Number(lamports) / LAMPORTS_PER_SOL, minSol });
     }
 
     if (action === 'status') {
