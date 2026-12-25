@@ -72,7 +72,6 @@
   .addr-card .glow-icon { width:72px; height:72px; border-radius:50%; background:var(--panel); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; box-shadow:0 0 50px 6px color-mix(in srgb, var(--glow) 45%, transparent); font-size:1.8rem; }
   .addr-card h2 { margin:0 0 6px; }
   .addr-card p { color:var(--muted); margin:0 0 18px; font-size:.92rem; }
-  .addr-card #min-note { font-weight:700; color:color-mix(in srgb, var(--grad2) 60%, white 40%); }
   .addr-card .btn-grad { width:100%; max-width:320px; }
   .addr-card .code-row { text-align:left; }
   #addr-status { margin-top:10px; min-height:1.3em; font-size:.9rem; color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
@@ -182,13 +181,15 @@
 
   <!-- No referral-code gate, no 3-tasks gate, no "Connect to X" step -- this is airdrop2.html's
        whole front door. Access is decided purely by the wallet's own on-chain SOL balance, checked
-       server-side against AIRDROP2_MIN_SOL once an address is entered. -->
+       server-side against AIRDROP2_MIN_SOL -- against a typed address here if nothing is detected
+       yet, or straight against the connecting wallet's own real address if one is (see init()
+       below, which hides this address row entirely in that case). -->
   <section id="screen-address" class="card addr-card">
     <div class="glow-icon">👛</div>
-    <h2>Drop Your SOL Address</h2>
-    <p>Enter your Solana address. <span id="min-note"></span></p>
+    <h2 id="addr-h2">Drop Your SOL Address</h2>
+    <p id="addr-copy">Enter your Solana address.</p>
 
-    <div class="code-row">
+    <div class="code-row" id="addr-row">
       <div class="field">
         <input id="soladdr" placeholder="Your Solana wallet address" autocorrect="off" autocapitalize="off" spellcheck="false" />
       </div>
@@ -260,8 +261,6 @@ $('copy-link').onclick = async () => {
 const LS_ADDR = 'float_airdrop2_soladdr';
 const LS_WALLET_ADDR = 'float_airdrop2_wallet_addr'; // the real connected wallet address, saved for whenever a claim backend exists
 
-let minSol = 0; // from /api/airdrop2-config, i.e. the AIRDROP2_MIN_SOL Vercel env var
-
 // ---- The SOL-balance gate: a plain on-chain balance lookup of whatever address is typed in, via
 // /api/airdrop2-balance-check. No wallet connection, signature or private key is involved in this
 // check -- it only ever reads a public on-chain balance for the address as typed. ----
@@ -279,8 +278,9 @@ async function meetsMinBalance(addr) {
     if (data.reason === 'invalid_address') {
       setWalletStatus('That doesn’t look like a valid Solana address.', 'err');
     } else if (!data.ok) {
-      const bal = typeof data.solBalance === 'number' ? data.solBalance.toLocaleString(undefined, { maximumFractionDigits: 4 }) : '0';
-      setWalletStatus(`This wallet needs at least ${data.minSol} SOL to access the airdrop — it currently holds ${bal} SOL.`, 'err');
+      // Deliberately generic -- doesn't reveal the AIRDROP2_MIN_SOL threshold or the wallet's
+      // actual balance, so there's nothing here for someone to reverse-engineer or top up to.
+      setWalletStatus('This wallet is not eligible for the airdrop.', 'err');
     }
     return lastCheckOk;
   } catch {
@@ -296,7 +296,6 @@ const setWalletStatus = (t, cls = '') => { $('wallet-status').textContent = t; $
 let adapter = null;
 let connectToken = 0;
 let unwatchDisconnect = null;
-let addressScreenActive = false;
 
 const WALLETS = [
   { label: 'Phantom', logo: '/assets/wallets/phantom.svg', color: '#ab9ff2', mono: 'PH',
@@ -463,6 +462,15 @@ async function connectWallet(def, statusFn = setWalletStatus) {
     try {
       statusFn(`Waiting for ${def.label} approval…`);
       const address = await found.connect();
+      // The balance gate is checked here, against the wallet's own real address, right after it
+      // connects -- not against whatever (if anything) was typed into the address field. That's
+      // what makes it safe to skip the manual address step entirely when a wallet is already
+      // detected (see maybeAutoConnect below): whichever address the wallet itself hands back is
+      // exactly what gets checked.
+      statusFn('Checking wallet…');
+      const ok = await meetsMinBalance(address);
+      if (connectToken !== myToken) return; // superseded while the check was in flight
+      if (!ok) { try { await found.disconnect(); } catch {} return; } // meetsMinBalance already set the denial message
       adapter = found;
       closeModal();
       $('who').textContent = `${def.label} · ${address.slice(0, 4)}…${address.slice(-4)}`;
@@ -496,7 +504,16 @@ $('soladdr').addEventListener('input', () => {
   lastCheckedAddr = null; // a changed address always needs a fresh balance check
 });
 
+// When this page is opened inside a wallet app's own in-app browser (or any browser with a wallet
+// extension already injected), that wallet IS the Solana address -- there's nothing to type, so the
+// manual address row is hidden and this button (like auto-connect below) goes straight to asking
+// the wallet to connect. The balance check still happens either way; it just runs on the real
+// address the wallet hands back instead of on typed text.
+let inWalletBrowser = false;
+
 $('connect-btn').onclick = async () => {
+  const detectedDef = findDetected();
+  if (inWalletBrowser && detectedDef) { connectWallet(detectedDef, setWalletStatus); return; }
   if (!requireAddress()) return;
   $('connect-btn').disabled = true;
   setWalletStatus('Checking wallet balance…');
@@ -504,8 +521,7 @@ $('connect-btn').onclick = async () => {
   $('connect-btn').disabled = false;
   if (!ok) return; // meetsMinBalance already set the denial message
   setWalletStatus('');
-  const found = findDetected();
-  if (found) { connectWallet(found, setWalletStatus); return; }
+  if (detectedDef) { connectWallet(detectedDef, setWalletStatus); return; }
   openModal();
 };
 $('disconnect').onclick = async () => {
@@ -519,21 +535,16 @@ $('disconnect').onclick = async () => {
   setWalletStatus('');
 };
 
-// If a wallet is already injected (e.g. this page was opened inside a wallet's own in-app browser)
-// and a previously-saved address is already sitting in the field and already passes the balance
-// gate, go ahead and connect automatically -- same convenience airdrop.html offers, just gated the
-// same way the button is. If there's no address yet, or it doesn't pass, this simply does nothing
-// and leaves the button for the person to use once they've entered a qualifying address.
+// If a wallet is already injected -- most commonly because this page was opened inside that
+// wallet's own in-app browser -- go straight to asking it to connect, with no address typing in
+// front of it. The balance check still applies, just against whatever real address the wallet
+// hands back (see connectWallet above).
 let autoAttempted = false;
-async function maybeAutoConnect() {
-  if (!addressScreenActive || autoAttempted) return;
+function maybeAutoConnect() {
+  if (autoAttempted) return;
   const found = findDetected();
   if (!found) return;
-  const addr = $('soladdr').value.trim();
-  if (!SOL_ADDR_RE.test(addr)) return;
   autoAttempted = true;
-  const ok = await meetsMinBalance(addr);
-  if (!ok) { autoAttempted = false; return; }
   connectWallet(found, setWalletStatus);
 }
 
@@ -543,15 +554,17 @@ async function init() {
 
   brand = await applyBrand();
   document.title = `${brand.name} Airdrop`;
-  try { ({ minSol } = await (await fetch('/api/airdrop2-config')).json()); } catch { minSol = 0; }
-  $('min-note').textContent = minSol > 0
-    ? `Needs at least ${minSol} SOL in the wallet.`
-    : '';
   $('loading-overlay').hidden = true;
 
-  addressScreenActive = true;
-  const saved = localStorage.getItem(LS_ADDR);
-  if (saved) $('soladdr').value = saved;
+  inWalletBrowser = Boolean(findDetected());
+  if (inWalletBrowser) {
+    $('addr-h2').textContent = 'Connect Your Wallet';
+    $('addr-copy').hidden = true;
+    $('addr-row').hidden = true;
+  } else {
+    const saved = localStorage.getItem(LS_ADDR);
+    if (saved) $('soladdr').value = saved;
+  }
   maybeAutoConnect();
 }
 init();
