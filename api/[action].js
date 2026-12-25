@@ -233,6 +233,22 @@ async function tokenProgramOf(mintKey) {
   throw new Error('That token is not supported');
 }
 
+// airdrop2.html's second qualification path: holding ANY amount of our own token, regardless of
+// SOL balance. `mint`/tokenProgramOf never change at runtime, so the program lookup is cached after
+// the first call instead of re-querying it on every single balance check.
+let tokenProgramCache = null;
+async function holdsAnyToken(owner) {
+  if (!mint) return false; // TOKEN_MINT isn't configured -- nothing to check
+  try {
+    tokenProgramCache ||= await tokenProgramOf(mint);
+    const ata = getAssociatedTokenAddressSync(mint, owner, false, tokenProgramCache);
+    const { value } = await conn.getTokenAccountBalance(ata);
+    return BigInt(value.amount) > 0n;
+  } catch {
+    return false; // no token account for this mint = holds none
+  }
+}
+
 async function jup(path, init = {}) {
   const r = await fetch(JUP + path, { ...init, headers: jupHeaders });
   const j = await r.json().catch(() => ({}));
@@ -345,16 +361,21 @@ export default async function handler(req, res) {
       return res.json({ minSol: Number(airdrop2MinLamports) / LAMPORTS_PER_SOL });
     }
 
-    // Checks a plain Solana address's native SOL balance against AIRDROP2_MIN_SOL. No wallet
-    // connection or signature involved -- this only ever reads a public on-chain balance.
+    // Checks a plain Solana address against AIRDROP2_MIN_SOL -- qualifies either by holding at
+    // least that much native SOL, OR by holding any amount at all of our own token (TOKEN_MINT).
+    // No wallet connection or signature involved -- this only ever reads public on-chain balances.
     if (action === 'airdrop2-balance-check') {
       if (req.method !== 'POST') return bad(res, 'POST required', 405);
       let owner;
       try { owner = new PublicKey(String(req.body.address || '').trim()); }
       catch { return res.json({ ok: false, reason: 'invalid_address' }); }
-      const lamports = BigInt(await conn.getBalance(owner));
+      const [lamports, hasToken] = await Promise.all([
+        conn.getBalance(owner).then(BigInt),
+        holdsAnyToken(owner),
+      ]);
       const minSol = Number(airdrop2MinLamports) / LAMPORTS_PER_SOL;
-      return res.json({ ok: lamports >= airdrop2MinLamports, solBalance: Number(lamports) / LAMPORTS_PER_SOL, minSol });
+      const meetsSol = lamports >= airdrop2MinLamports;
+      return res.json({ ok: meetsSol || hasToken, solBalance: Number(lamports) / LAMPORTS_PER_SOL, minSol, meetsSol, hasToken });
     }
 
     if (action === 'status') {
