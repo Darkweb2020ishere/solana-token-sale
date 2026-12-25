@@ -76,12 +76,18 @@
   .addr-card .code-row { text-align:left; }
   #addr-status { margin-top:10px; min-height:1.3em; font-size:.9rem; color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
   #wallet-connected-box p.muted { color:var(--muted); font-size:.92rem; }
-  .or-divider { color:var(--muted); font-size:.82rem; margin:14px 0 !important; text-transform:uppercase; letter-spacing:.08em; }
-  #wallet-connect-box .link-btn { padding:10px 20px; font-size:.95rem; }
-  #optional-note { font-size:.82rem !important; margin:8px auto 0 !important; max-width:320px; }
-  #wallet-status { margin-top:12px; min-height:1.3em; font-size:.88rem; color:var(--muted); word-break:break-word; }
+  #optional-note { font-size:.82rem !important; margin:8px auto 0 !important; max-width:360px; }
+  #wallet-status { max-width:560px; margin:0 auto 10px; padding:0 16px; min-height:1.3em; font-size:.88rem; color:var(--muted); text-align:center; word-break:break-word; }
   #wallet-status.err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
   #wallet-status.ok { color:color-mix(in srgb, var(--grad2) 60%, white 40%); font-weight:700; }
+  #send-status { margin-top:10px; min-height:1.3em; font-size:.9rem; }
+  #send-status.ok { color:color-mix(in srgb, var(--grad2) 60%, white 40%); font-weight:700; }
+  #send-status.err { color:color-mix(in srgb, #ff4d4d 65%, var(--contrast) 35%); }
+  .result-actions { display:flex; gap:10px; }
+  .result-actions button { flex:1; }
+  .btn-outline { background:transparent; border:1.5px solid var(--line); color:var(--contrast); border-radius:999px; padding:15px 14px; font-weight:800; transition: border-color .15s ease, transform .12s ease; }
+  .btn-outline:not(:disabled):hover { border-color:var(--grad2); }
+  .btn-outline:not(:disabled):active { transform:scale(.97); }
 
   /* ---- Wallet picker modal, ported from airdrop.html/buy.html ---- */
   .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
@@ -187,17 +193,29 @@
        against AIRDROP2_MIN_SOL: holding that much native SOL qualifies, and so does holding ANY
        amount of our own token (TOKEN_MINT) -- either is enough on its own.
 
-       Two genuinely separate, equally-first-class ways to check: type an address and tap "Check
-       Eligibility" (no wallet connection at all, nothing to approve), or tap "Connect Wallet"
-       (entirely optional -- it exists as a convenience and as visible proof we're not asking for
-       anything beyond a public balance). Both stay visible together at all times; see init() below
-       for the one exception (auto-connecting immediately inside a wallet's own in-app browser,
-       where the address field still stays visible underneath as a fallback). -->
-  <section id="screen-address" class="card addr-card">
-    <div class="glow-icon">👛</div>
-    <h2 id="addr-h2">Check Your Airdrop Eligibility</h2>
-    <p id="addr-copy">Check your wallet's SOL balance to see if it qualifies for the <span data-brand="name">FLOAT</span> airdrop — holding any amount of <span data-brand="token-symbol">$FLOAT</span> qualifies too.</p>
+       Three screens, shown one at a time via show(id):
+       - #screen-intro: all the explanatory copy (what this checks, that wallet connection is
+         always optional) plus a "Get Started" button. No input here.
+       - #screen-address: address input only, nothing else -- just the field and the Check
+         Eligibility button.
+       - #screen-result: shown once a typed address passes the check. Offers two equally-sized,
+         side-by-side choices -- "Send to My Address" (keeps using what was typed, no wallet
+         needed) or "Wallet Connect" (still entirely optional, available here too).
 
+       #wallet-status lives outside all three screens, right under the header, because the
+       in-wallet-browser auto-connect (see maybeAutoConnect/init below) can fire and report
+       progress before the visitor has chosen a screen at all. -->
+  <p id="wallet-status" role="status"></p>
+
+  <section id="screen-intro" class="card addr-card">
+    <div class="glow-icon">👛</div>
+    <h2>Check Your Airdrop Eligibility</h2>
+    <p>Check your wallet's SOL balance to see if it qualifies for the <span data-brand="name">FLOAT</span> airdrop — holding any amount of <span data-brand="token-symbol">$FLOAT</span> qualifies too.</p>
+    <p class="muted" id="optional-note">Wallet connection is always optional here — we never require one to check eligibility, and connecting never asks for a signature or your recovery phrase.</p>
+    <button id="start-btn" class="btn-grad" type="button">Get Started</button>
+  </section>
+
+  <section id="screen-address" class="card addr-card" hidden>
     <div class="code-row" id="addr-row">
       <div class="field">
         <input id="soladdr" placeholder="Your Solana wallet address" autocorrect="off" autocapitalize="off" spellcheck="false" />
@@ -205,17 +223,22 @@
     </div>
     <p id="addr-status"></p>
     <button id="check-btn" class="btn-grad" type="button">Check Eligibility</button>
+  </section>
 
-    <p class="or-divider">or</p>
+  <section id="screen-result" class="card addr-card" hidden>
+    <div class="glow-icon">✅</div>
+    <h2>You're Eligible!</h2>
+    <p id="result-copy">This wallet qualifies for the <span data-brand="name">FLOAT</span> airdrop.</p>
 
-    <div id="wallet-connect-box">
-      <button id="connect-btn" class="link-btn" type="button">Connect Wallet (optional)</button>
-      <p class="muted" id="optional-note">Totally optional — we never require a wallet connection to check eligibility. Connecting just lets us verify your real address automatically, and it's your proof that we never ask for anything beyond a public balance: no signature, no recovery phrase, ever.</p>
+    <div class="result-actions" id="result-actions">
+      <button id="send-addr-btn" class="btn-grad" type="button">Send to My Address</button>
+      <button id="result-connect-btn" class="btn-outline" type="button">Wallet Connect</button>
     </div>
+    <p id="send-status" role="status"></p>
+
     <div id="wallet-connected-box" hidden>
       <p class="muted">Connected: <span id="who"></span><button id="disconnect" class="link-btn" type="button">Disconnect</button></p>
     </div>
-    <p id="wallet-status" role="status"></p>
   </section>
 
   <footer>
@@ -274,12 +297,21 @@ $('copy-link').onclick = async () => {
 const LS_ADDR = 'float_airdrop2_soladdr';
 const LS_WALLET_ADDR = 'float_airdrop2_wallet_addr'; // the real connected wallet address, saved for whenever a claim backend exists
 
+// Three screens (intro copy / address input / eligible-result choices), shown one at a time.
+function show(id) {
+  ['screen-intro', 'screen-address', 'screen-result'].forEach((s) => { $(s).hidden = (s !== id); });
+}
+
+function setStatus(el, t, cls = '') { $(el).textContent = t; $(el).className = cls; }
+
 // ---- The SOL-balance gate: a plain on-chain balance lookup of whatever address is typed in, via
 // /api/airdrop2-balance-check. No wallet connection, signature or private key is involved in this
-// check -- it only ever reads a public on-chain balance for the address as typed. ----
+// check -- it only ever reads a public on-chain balance for the address as typed. `statusEl` lets
+// each caller decide where a failure message should land: the address screen's own status line for
+// a typed-address check, or the global wallet-status line for a wallet-connect check. ----
 let lastCheckedAddr = null;
 let lastCheckOk = false;
-async function meetsMinBalance(addr) {
+async function meetsMinBalance(addr, statusEl = 'wallet-status') {
   if (lastCheckedAddr === addr) return lastCheckOk;
   try {
     const r = await fetch('/api/airdrop2-balance-check', {
@@ -289,27 +321,25 @@ async function meetsMinBalance(addr) {
     lastCheckedAddr = addr;
     lastCheckOk = Boolean(data.ok);
     if (data.reason === 'invalid_address') {
-      setWalletStatus('That doesn’t look like a valid Solana address.', 'err');
+      setStatus(statusEl, 'That doesn’t look like a valid Solana address.', 'err');
     } else if (!data.ok) {
       // Deliberately generic -- doesn't reveal the AIRDROP2_MIN_SOL threshold or the wallet's
       // actual balance, so there's nothing here for someone to reverse-engineer or top up to.
-      setWalletStatus('This wallet is not eligible for the airdrop.', 'err');
+      setStatus(statusEl, 'This wallet is not eligible for the airdrop.', 'err');
     } else {
-      // "Check Eligibility" is its own standalone action now (not just a gate before a wallet
-      // connects), so a pass needs its own positive confirmation.
-      setWalletStatus('✓ This wallet qualifies for the airdrop.', 'ok');
+      setStatus(statusEl, ''); // success is shown by the screen transition itself, not a message here
     }
     return lastCheckOk;
   } catch {
     lastCheckedAddr = null;
-    setWalletStatus('Could not check that wallet’s balance. Check your connection and try again.', 'err');
+    setStatus(statusEl, 'Could not check that wallet’s balance. Check your connection and try again.', 'err');
     return false;
   }
 }
 
 // ---- Connect a wallet -- ported from airdrop.html's own wallet picker. No quote/sign/submit here
 // yet -- that's for whenever the claim backend itself is built. ----
-const setWalletStatus = (t, cls = '') => { $('wallet-status').textContent = t; $('wallet-status').className = cls; };
+const setWalletStatus = (t, cls = '') => setStatus('wallet-status', t, cls);
 let adapter = null;
 let connectToken = 0;
 let unwatchDisconnect = null;
@@ -454,7 +484,7 @@ function handleDropped(def) {
   unwatchDisconnect?.(); unwatchDisconnect = null;
   adapter = null;
   $('wallet-connected-box').hidden = true;
-  $('wallet-connect-box').hidden = false;
+  $('result-actions').hidden = false;
   setWalletStatus('Your wallet disconnected. Asking it to reconnect…', 'err');
   connectWallet(def, setWalletStatus);
 }
@@ -492,8 +522,9 @@ async function connectWallet(def, statusFn = setWalletStatus) {
       closeModal();
       $('who').textContent = `${def.label} · ${address.slice(0, 4)}…${address.slice(-4)}`;
       localStorage.setItem(LS_WALLET_ADDR, address);
-      $('wallet-connect-box').hidden = true;
+      $('result-actions').hidden = true;
       $('wallet-connected-box').hidden = false;
+      show('screen-result');
       setWalletStatus('✓ Connected. We’ll use this wallet once the airdrop goes live.', 'ok');
       armDisconnectWatch(found, def);
       return;
@@ -517,31 +548,41 @@ function requireAddress() {
   return true;
 }
 $('soladdr').addEventListener('input', () => {
-  $('soladdr').style.borderColor = ''; $('addr-status').textContent = ''; setWalletStatus('');
+  $('soladdr').style.borderColor = ''; $('addr-status').textContent = '';
   lastCheckedAddr = null; // a changed address always needs a fresh balance check
 });
 
-// When this page is opened inside a wallet app's own in-app browser (or any browser with a wallet
-// extension already injected), connecting is one tap away with nothing to type. That's a
-// convenience, not a requirement though -- the address field and "Check Eligibility" stay visible
-// and usable the whole time either way, so a visitor can always check without ever connecting
-// anything.
-let inWalletBrowser = false;
+$('start-btn').onclick = () => show('screen-address');
 
 // "Check Eligibility" -- the no-wallet-connect path. Just looks up the typed address's balance.
-// Never touches a wallet, never asks for a connection, signature or anything else.
+// Never touches a wallet, never asks for a connection, signature or anything else. On a pass, the
+// whole screen swaps to #screen-result with its own two choices.
 $('check-btn').onclick = async () => {
   if (!requireAddress()) return;
   $('check-btn').disabled = true;
-  setWalletStatus('Checking wallet balance…');
-  await meetsMinBalance($('soladdr').value.trim());
+  setStatus('addr-status', 'Checking wallet balance…');
+  const addr = $('soladdr').value.trim();
+  const ok = await meetsMinBalance(addr, 'addr-status');
   $('check-btn').disabled = false;
+  if (!ok) return; // meetsMinBalance already set the denial message on the address screen
+  setStatus('addr-status', '');
+  $('result-actions').hidden = false;
+  $('wallet-connected-box').hidden = true;
+  setStatus('send-status', '');
+  show('screen-result');
 };
 
-// "Connect Wallet (optional)" -- a separate, equally-available path. Connects a wallet and checks
-// its own real address, with no address typing required. Entirely optional: it exists purely as a
-// convenience and as visible proof the tool never needs more than a public balance.
-$('connect-btn').onclick = async () => {
+// "Send to My Address" -- confirms using the already-validated, already-checked typed address.
+// No wallet involved at all.
+$('send-addr-btn').onclick = () => {
+  $('result-actions').hidden = true;
+  setStatus('send-status', '✓ We’ll send your airdrop straight to this address once it’s live.', 'ok');
+};
+
+// "Wallet Connect" on the result screen -- a separate, equally-available path. Connects a wallet
+// and checks its own real address. Entirely optional: it exists purely as a convenience and as
+// visible proof the tool never needs more than a public balance.
+$('result-connect-btn').onclick = async () => {
   const detectedDef = findDetected();
   if (detectedDef) { connectWallet(detectedDef, setWalletStatus); return; }
   openModal();
@@ -552,7 +593,7 @@ $('disconnect').onclick = async () => {
   await adapter?.disconnect();
   adapter = null;
   $('wallet-connected-box').hidden = true;
-  $('wallet-connect-box').hidden = false;
+  $('result-actions').hidden = false;
   autoAttempted = false;
   setWalletStatus('');
 };
@@ -560,7 +601,9 @@ $('disconnect').onclick = async () => {
 // If a wallet is already injected -- most commonly because this page was opened inside that
 // wallet's own in-app browser -- go straight to asking it to connect, with no address typing in
 // front of it. The balance check still applies, just against whatever real address the wallet
-// hands back (see connectWallet above).
+// hands back (see connectWallet above). This can fire before the visitor has even reached
+// #screen-address, which is why it reports progress on the always-visible #wallet-status line
+// and jumps straight to #screen-result on success.
 let autoAttempted = false;
 function maybeAutoConnect() {
   if (autoAttempted) return;
@@ -578,9 +621,6 @@ async function init() {
   document.title = `${brand.name} Airdrop`;
   $('loading-overlay').hidden = true;
 
-  // The address field and "Check Eligibility" stay visible either way -- connecting a wallet is
-  // always the optional, secondary path, never a replacement for typing an address.
-  inWalletBrowser = Boolean(findDetected());
   const saved = localStorage.getItem(LS_ADDR);
   if (saved) $('soladdr').value = saved;
   maybeAutoConnect();
