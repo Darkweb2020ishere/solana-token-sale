@@ -61,15 +61,34 @@
   .headline-sm { font-size:1.3rem; line-height:1.2; font-weight:700; margin:0 0 16px; display:flex; align-items:center; gap:10px; }
   .lede { color:var(--muted); font-size:1rem; margin:0 0 22px; max-width:42ch; }
 
-  .trust-list { list-style:none; margin:0 0 28px; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .trust-list { list-style:none; margin:0 0 20px; padding:0; display:flex; flex-direction:column; gap:10px; }
   .trust-list li { position:relative; padding-left:20px; font-size:.92rem; color:var(--ink); }
   .trust-list li::before { content:''; position:absolute; left:0; top:.5em; width:8px; height:1.5px; background:var(--accent); }
 
-  .field-row { margin-bottom:10px; }
-  .addr-input { width:100%; padding:15px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:15px/1.4 var(--mono); transition: border-color .15s ease, box-shadow .15s ease; }
+  /* ---- "How this works" -- reuses the same collapsible pattern as the wallet modal's own
+       "Can't find your wallet?" guide, so it reads as one consistent site convention rather than a
+       second, competing visual language. ---- */
+  details.faq { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:0 0 24px; }
+  details.faq summary { cursor:pointer; font-weight:700; font-size:.92rem; list-style:none; display:flex; align-items:center; justify-content:space-between; }
+  details.faq summary::-webkit-details-marker { display:none; }
+  details.faq summary .arrow { transition:transform .15s; color:var(--muted); flex:none; }
+  details.faq[open] summary .arrow { transform:rotate(90deg); }
+  .faq-list { margin-top:14px; display:flex; flex-direction:column; gap:14px; }
+  .faq-item + .faq-item { padding-top:14px; border-top:1px solid var(--line); }
+  .faq-q { margin:0 0 4px; font-size:.88rem; font-weight:700; }
+  .faq-a { margin:0; font-size:.86rem; color:var(--muted); }
+
+  .back-btn { display:inline-flex; align-items:center; gap:5px; background:none; border:0; color:var(--muted); font:inherit; font-size:.86rem; font-weight:600; padding:0; margin-bottom:18px; cursor:pointer; }
+  .back-btn svg { width:13px; height:13px; }
+  .back-btn:active { opacity:.6; }
+
+  .field-row { position:relative; margin-bottom:10px; }
+  .addr-input { width:100%; padding:15px 68px 15px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:15px/1.4 var(--mono); transition: border-color .15s ease, box-shadow .15s ease; }
   .addr-input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
   .addr-input::placeholder { color:var(--muted); font-family: -apple-system, system-ui, sans-serif; }
   .addr-input:disabled { opacity:.6; }
+  .paste-btn { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--line); color:var(--ink); border:0; border-radius:7px; padding:8px 11px; font-size:.78rem; font-weight:700; }
+  .paste-btn:active { opacity:.7; }
   .field-status { min-height:1.3em; margin:0 0 18px; font-size:.88rem; color:var(--danger); }
   .field-status:empty { margin-bottom:0; }
 
@@ -82,6 +101,8 @@
   button:disabled { opacity:.45; cursor:default; }
   .btn-text { background:none; border:0; color:var(--accent); font:inherit; font-size:.88rem; font-weight:700; padding:0; }
   .btn-text:active { opacity:.6; }
+  .share-btn { display:inline-flex; align-items:center; gap:6px; margin-top:16px; }
+  .share-btn svg { width:14px; height:14px; }
 
   #wallet-status { max-width:560px; margin:0 auto 10px; padding:0 16px; min-height:1.3em; font-size:.88rem; color:var(--muted); word-break:break-word; }
   #wallet-status.err { color:var(--danger); }
@@ -226,19 +247,51 @@
       <li>Never asks for a signature or recovery phrase</li>
       <li>Only ever reads a public, on-chain balance</li>
     </ul>
+
+    <details class="faq">
+      <summary>How this works <span class="arrow">›</span></summary>
+      <div class="faq-list">
+        <div class="faq-item">
+          <p class="faq-q">What does this check actually do?</p>
+          <p class="faq-a">It reads your wallet's public SOL balance and whether you hold any <span data-brand="token-symbol">$FLOAT</span> on-chain. Nothing else is looked at.</p>
+        </div>
+        <div class="faq-item">
+          <p class="faq-q">Do I have to connect my wallet?</p>
+          <p class="faq-a">No. Typing your address is enough to check eligibility — connecting is always optional.</p>
+        </div>
+        <div class="faq-item">
+          <p class="faq-q">Will it ever ask for my recovery phrase?</p>
+          <p class="faq-a">Never, at any point. This check never asks for a signature, a recovery phrase, or a private key.</p>
+        </div>
+        <div class="faq-item">
+          <p class="faq-q">Does qualifying mean I get tokens right now?</p>
+          <p class="faq-a">No — qualifying confirms your eligibility for the upcoming airdrop. Distribution happens separately once it goes live.</p>
+        </div>
+      </div>
+    </details>
+
     <button id="start-btn" class="btn-primary" type="button">Start eligibility check</button>
   </section>
 
   <section id="screen-address" class="screen" hidden>
+    <button id="back-to-intro" class="back-btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back
+    </button>
     <h2 class="headline-sm">Enter a Solana wallet address</h2>
     <div class="field-row" id="addr-row">
       <input id="soladdr" class="addr-input" placeholder="Wallet address" autocorrect="off" autocapitalize="off" spellcheck="false" />
+      <button id="paste-btn" class="paste-btn" type="button">Paste</button>
     </div>
     <p id="addr-status" class="field-status"></p>
     <button id="check-btn" class="btn-primary" type="button">Check eligibility</button>
   </section>
 
   <section id="screen-result" class="screen" hidden>
+    <button id="back-to-address" class="back-btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Check another address
+    </button>
     <h2 class="headline-sm">
       <svg class="result-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><path d="m7.5 12.5 3 3 6-6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       This wallet qualifies
@@ -255,6 +308,11 @@
       <p>Connected · <span id="who"></span></p>
       <button id="disconnect" class="btn-text" type="button">Disconnect</button>
     </div>
+
+    <button id="share-btn" class="btn-text share-btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.6 13.5 15.4 17M15.4 7l-6.8 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="18" cy="5" r="2.7" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="12" r="2.7" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="19" r="2.7" stroke="currentColor" stroke-width="1.6"/></svg>
+      Share this
+    </button>
   </section>
 
   <footer>
@@ -565,7 +623,23 @@ $('soladdr').addEventListener('input', () => {
   lastCheckedAddr = null; // a changed address always needs a fresh balance check
 });
 
+// Reading the clipboard needs a real user gesture (this tap) -- browsers won't allow it silently
+// on page load, which is also exactly why it's a button instead of something automatic.
+$('paste-btn').onclick = async () => {
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (!text) return;
+    $('soladdr').value = text;
+    $('soladdr').dispatchEvent(new Event('input')); // reuse the listener above to clear old state
+    $('soladdr').focus();
+  } catch {
+    setStatus('addr-status', 'Couldn’t read the clipboard — paste the address in manually.', 'err');
+  }
+};
+
 $('start-btn').onclick = () => show('screen-address');
+$('back-to-intro').onclick = () => show('screen-intro');
+$('back-to-address').onclick = () => show('screen-address');
 
 // "Check Eligibility" -- the no-wallet-connect path. Just looks up the typed address's balance.
 // Never touches a wallet, never asks for a connection, signature or anything else. On a pass, the
@@ -609,6 +683,23 @@ $('disconnect').onclick = async () => {
   $('result-actions').hidden = false;
   autoAttempted = false;
   setWalletStatus('');
+};
+
+// Web Share API where it exists (most phone browsers); copy-to-clipboard everywhere else. Either
+// way this never touches a backend -- it's just handing off the page's own link and a line of text.
+$('share-btn').onclick = async () => {
+  const url = location.origin + '/airdrop2.html';
+  const text = `I just checked my wallet and I qualify for the ${brand.name} airdrop — check yours:`;
+  if (navigator.share) {
+    try { await navigator.share({ text, url }); } catch {} // cancelled share sheet -- nothing to show
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    setStatus('send-status', 'Link copied — paste it anywhere.', 'ok');
+  } catch {
+    setStatus('send-status', url);
+  }
 };
 
 // If a wallet is already injected -- most commonly because this page was opened inside that
