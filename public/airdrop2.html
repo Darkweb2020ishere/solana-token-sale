@@ -37,7 +37,7 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; color:var(--ink); font:16px/1.55 -apple-system, system-ui, sans-serif; background:var(--bg); min-height:100vh; }
-  main { max-width:560px; margin:0 auto; padding:18px 16px calc(56px + env(safe-area-inset-bottom)); }
+  main { max-width:560px; margin:0 auto; padding:18px 16px calc(64px + env(safe-area-inset-bottom)); }
   header { display:flex; align-items:center; gap:10px; padding:6px 2px 16px; flex-wrap:wrap; }
   header img { width:30px; height:30px; border-radius:8px; }
   header .brand { font-weight:800; letter-spacing:.02em; font-size:1.05rem; }
@@ -121,12 +121,14 @@
   .modal-close:active { transform:scale(.9); }
   #modal-status { min-height:1.4em; font-size:.9rem; color:var(--muted); margin:6px 0 10px; transition: color .2s ease; } #modal-status.err { color:var(--danger); }
 
-  footer { text-align:center; padding:26px 6px 6px; }
-  .footer-rule { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:.78rem; font-weight:700; letter-spacing:.06em; margin-bottom:18px; }
-  .footer-rule::before, .footer-rule::after { content:''; flex:1; height:1px; background:var(--line); }
-  .footer-rule svg { width:16px; height:16px; }
-  .foot-feats { display:flex; flex-wrap:wrap; justify-content:center; gap:14px 22px; color:var(--muted); font-size:.82rem; }
-  .foot-feats span { display:inline-flex; align-items:center; gap:7px; }
+  /* A defined, persistent footer bar -- fixed to the bottom of the viewport (not the end of the
+     scrolling content), with its own background and a hairline top border so it reads as a fixed
+     chrome element rather than just the last thing on the page. main's bottom padding (above)
+     leaves enough clearance for its height so the active screen's own button is never hidden
+     underneath it. */
+  footer { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--bg); border-top:1px solid var(--line); padding:13px 16px calc(13px + env(safe-area-inset-bottom)); }
+  footer p { margin:0; display:flex; align-items:center; justify-content:center; gap:7px; font-size:.78rem; font-weight:600; color:var(--muted); }
+  footer svg { width:14px; height:14px; flex:none; }
 
   /* Full-screen loading takeover. Shown from the very first paint until the live brand settings have
      loaded, so no flash of the hardcoded FLOAT branding is ever visible. */
@@ -256,15 +258,7 @@
   </section>
 
   <footer>
-    <div class="footer-rule">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 15.5 7.5 13h11.8a.5.5 0 0 1 .35.85L17.1 16.3a1 1 0 0 1-.7.3H4.6a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M5 8.4 7.5 5.9a1 1 0 0 1 .7-.3h12.2a.5.5 0 0 1 .35.85L18.2 9a1 1 0 0 1-.7.3H5.35a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M18.65 11.95 16.15 9.45a1 1 0 0 0-.7-.3H3.25a.5.5 0 0 0-.35.85L5.4 12.5a1 1 0 0 0 .7.3h12.2a.5.5 0 0 0 .35-.85Z" fill="currentColor"/></svg>
-      POWERED BY <span data-brand="name">FLOAT</span>
-    </div>
-    <div class="foot-feats">
-      <span>🛡️ Secure &amp; Fair</span>
-      <span>⚡ On-Chain Rewards</span>
-      <span>👥 Built for the Community</span>
-    </div>
+    <p><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 15.5 7.5 13h11.8a.5.5 0 0 1 .35.85L17.1 16.3a1 1 0 0 1-.7.3H4.6a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M5 8.4 7.5 5.9a1 1 0 0 1 .7-.3h12.2a.5.5 0 0 1 .35.85L18.2 9a1 1 0 0 1-.7.3H5.35a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M18.65 11.95 16.15 9.45a1 1 0 0 0-.7-.3H3.25a.5.5 0 0 0-.35.85L5.4 12.5a1 1 0 0 0 .7.3h12.2a.5.5 0 0 0 .35-.85Z" fill="currentColor"/></svg>Powered by <span data-brand="name">FLOAT</span></p>
   </footer>
 </main>
 
