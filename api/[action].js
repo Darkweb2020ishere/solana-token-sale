@@ -147,9 +147,11 @@ const airdropEnabled = Boolean(enabled && airdropAmount > 0 && airdropCodes.size
 
 // ---- airdrop2.html's balance gate: a *different* env var than the sale's own MIN_SOL (above) --
 // they control unrelated things (minimum purchase vs. minimum wallet balance to access this page)
-// and must not collide, or changing one would silently change the other. Defaults to 0 (no gate)
-// if AIRDROP2_MIN_SOL isn't set in Vercel.
-const airdrop2MinLamports = toLamports(env.AIRDROP2_MIN_SOL || '0');
+// and must not collide, or changing one would silently change the other. Falls back to the same
+// 0.01 SOL default as MIN_SOL if AIRDROP2_MIN_SOL isn't set in Vercel -- NOT 0, which would make the
+// SOL-balance half of the gate pass for literally every wallet (including a zero balance), since
+// any non-negative balance is ">= 0".
+const airdrop2MinLamports = toLamports(env.AIRDROP2_MIN_SOL || '0.01');
 
 // ---- Brand config: name/colors only, driven entirely by Vercel env vars so the site can be
 // reskinned for a future rebrand without touching code -- just change these in Vercel. The logo
