@@ -49,11 +49,16 @@
 
   /* ---- Sequence indicator: a real 3-step flow, so a progress read-out earns its place. Lives
        outside the three screens (like #wallet-status) because auto-connect can update it before the
-       visitor has chosen anything. ---- */
-  .progress { margin:2px 0 28px; }
-  .progress-track { height:3px; border-radius:2px; background:var(--line-strong); overflow:hidden; }
-  .progress-fill { height:100%; width:33.33%; background:var(--accent); border-radius:2px; transition: width .3s cubic-bezier(.2,.7,.3,1); }
-  .progress-label { margin:8px 0 0; font-size:.8125rem; font-weight:600; color:var(--muted); }
+       visitor has chosen anything. The track's fill represents distance remaining, not completed --
+       it shrinks from full width down to a third as you move through the 3 steps. The back arrow
+       sits inline with the label, hidden on the first screen (nowhere to go back to). ---- */
+  .progress-row { display:flex; align-items:center; gap:10px; margin:2px 0 28px; }
+  .step-back { flex:none; display:flex; align-items:center; justify-content:center; background:none; border:0; color:var(--muted); padding:4px; margin:-4px 0 -4px -6px; }
+  .step-back svg { width:16px; height:16px; }
+  .step-back:active { opacity:.6; }
+  .progress-label { flex:none; font-size:.8125rem; font-weight:600; color:var(--muted); white-space:nowrap; }
+  .progress-track { flex:1; height:3px; border-radius:2px; background:var(--line-strong); overflow:hidden; }
+  .progress-fill { height:100%; width:100%; background:var(--accent); border-radius:2px; transition: width .3s cubic-bezier(.2,.7,.3,1); }
 
   .screen { animation: riseIn .32s cubic-bezier(.2,.7,.3,1) both; }
   @keyframes riseIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
@@ -65,34 +70,35 @@
   .trust-list li { position:relative; padding-left:20px; font-size:.92rem; color:var(--ink); }
   .trust-list li::before { content:''; position:absolute; left:0; top:.5em; width:8px; height:1.5px; background:var(--accent); }
 
-  /* ---- Recent activity -- hardcoded placeholder rows for now (see the HTML comment above the
-       markup); real entries will replace these once checks are actually recorded server-side. Uses
-       the same hairline-divider list pattern as the FAQ below it, so it reads as one system. ---- */
-  .activity { margin:0 0 24px; }
-  .activity-label { font-size:.8125rem; font-weight:600; color:var(--muted); margin:0 0 10px; }
-  .activity-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
-  .activity-list li { padding:9px 0; }
-  .activity-list li + li { border-top:1px solid var(--line); }
-  .activity-addr { margin:0 0 2px; font-family:var(--mono); font-size:.85rem; color:var(--ink); }
-  .activity-meta { margin:0; font-size:.8rem; color:var(--muted); }
-  .activity-amt { color:var(--accent); font-weight:700; font-family:var(--mono); }
+  /* ---- "How this works" -- a compact chip when collapsed (shrink-to-fit around the summary text),
+       expanding to the full card width only once opened. Each question underneath is its own nested
+       <details>, so no answer is readable until that specific question is tapped -- only the list of
+       questions shows once the outer chip opens. ---- */
+  details.faq { display:inline-block; background:var(--surface); border:1px solid var(--line); border-radius:10px; margin:16px 0 24px; overflow:hidden; }
+  details.faq > summary { padding:10px 14px; cursor:pointer; font-weight:700; font-size:.88rem; list-style:none; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  details.faq > summary::-webkit-details-marker { display:none; }
+  details.faq > summary .arrow { transition:transform .15s; color:var(--muted); flex:none; }
+  details.faq[open] { display:block; width:100%; }
+  details.faq[open] > summary { border-bottom:1px solid var(--line); }
+  details.faq[open] > summary .arrow { transform:rotate(90deg); }
+  .faq-list { padding:2px 14px 12px; display:flex; flex-direction:column; }
+  details.faq-item { padding:10px 0; }
+  details.faq-item + details.faq-item { border-top:1px solid var(--line); }
+  details.faq-item summary.faq-q { margin:0; cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.86rem; font-weight:700; color:var(--ink); }
+  details.faq-item summary.faq-q::-webkit-details-marker { display:none; }
+  details.faq-item summary.faq-q .arrow { transition:transform .15s; color:var(--muted); flex:none; font-weight:400; }
+  details.faq-item[open] summary.faq-q .arrow { transform:rotate(90deg); }
+  .faq-a { margin:8px 0 0; font-size:.85rem; color:var(--muted); }
 
-  /* ---- "How this works" -- reuses the same collapsible pattern as the wallet modal's own
-       "Can't find your wallet?" guide, so it reads as one consistent site convention rather than a
-       second, competing visual language. ---- */
-  details.faq { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:0 0 24px; }
-  details.faq summary { cursor:pointer; font-weight:700; font-size:.92rem; list-style:none; display:flex; align-items:center; justify-content:space-between; }
-  details.faq summary::-webkit-details-marker { display:none; }
-  details.faq summary .arrow { transition:transform .15s; color:var(--muted); flex:none; }
-  details.faq[open] summary .arrow { transform:rotate(90deg); }
-  .faq-list { margin-top:14px; display:flex; flex-direction:column; gap:14px; }
-  .faq-item + .faq-item { padding-top:14px; border-top:1px solid var(--line); }
-  .faq-q { margin:0 0 4px; font-size:.88rem; font-weight:700; }
-  .faq-a { margin:0; font-size:.86rem; color:var(--muted); }
-
-  .back-btn { display:inline-flex; align-items:center; gap:5px; background:none; border:0; color:var(--ink); font:inherit; font-size:.86rem; font-weight:600; padding:0; margin-bottom:18px; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:3px; }
-  .back-btn svg { width:13px; height:13px; }
-  .back-btn:active { opacity:.6; }
+  /* ---- Recent-activity toast: hardcoded placeholder entries (see ACTIVITY in the script below),
+       cycled one at a time as a dismissing notification instead of a dedicated on-page section.
+       Floats above the fixed footer; only runs while the intro screen is active. ---- */
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(70px + env(safe-area-inset-bottom)); max-width:480px; margin:0 auto; z-index:15; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:11px 14px; opacity:0; transform:translateY(8px); transition: opacity .3s ease, transform .3s ease; pointer-events:none; }
+  .toast.show { opacity:1; transform:translateY(0); }
+  .toast-addr { margin:0 0 2px; font-family:var(--mono); font-size:.84rem; color:var(--ink); }
+  .toast-meta { margin:0; font-size:.8rem; color:var(--muted); }
+  .toast-meta strong { color:var(--accent); font-family:var(--mono); font-weight:700; }
+  @media (prefers-reduced-motion: reduce) { .toast { transition:none; } }
 
   .field-row { position:relative; margin-bottom:10px; }
   .addr-input { width:100%; padding:15px 68px 15px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:15px/1.4 var(--mono); transition: border-color .15s ease, box-shadow .15s ease; }
@@ -111,10 +117,14 @@
   .btn-secondary:not(:disabled):hover { border-color:var(--accent); }
   .btn-secondary:not(:disabled):active { transform:scale(.98); }
   button:disabled { opacity:.45; cursor:default; }
-  .btn-text { background:none; border:0; color:var(--accent); font:inherit; font-size:.88rem; font-weight:700; padding:0; text-decoration:underline; text-decoration-color:color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset:3px; }
-  .btn-text:active { opacity:.6; }
-  .share-btn { display:inline-flex; align-items:center; gap:6px; margin-top:16px; }
+  /* A border (not just colored text) so these read unmistakably as buttons, same reasoning as the
+     paste button's fill above. */
+  .btn-text { display:inline-flex; align-items:center; gap:6px; background:none; border:1px solid var(--line-strong); border-radius:8px; color:var(--accent); font:inherit; font-size:.85rem; font-weight:700; padding:9px 14px; }
+  .btn-text:active { opacity:.7; transform:scale(.98); }
+  .share-btn { margin-top:16px; }
   .share-btn svg { width:14px; height:14px; }
+
+  .or-divider { margin:0; text-align:center; font-size:.8rem; color:var(--muted); }
 
   #wallet-status { max-width:560px; margin:0 auto 10px; padding:0 16px; min-height:1.3em; font-size:.88rem; color:var(--muted); word-break:break-word; }
   #wallet-status.err { color:var(--danger); }
@@ -242,12 +252,19 @@
          choices -- "Send to this address" (keeps using what was typed, no wallet needed) or
          "Connect wallet instead" (still entirely optional, available here too).
 
-       #wallet-status lives outside all three screens, right under the progress bar, because the
+       #wallet-status lives outside all three screens, right under the progress row, because the
        in-wallet-browser auto-connect (see maybeAutoConnect/init below) can fire and report
-       progress before the visitor has chosen a screen at all. -->
-  <div class="progress" aria-hidden="true">
+       progress before the visitor has chosen a screen at all.
+
+       The back control is a single "‹" that lives inline with the step label (one shared control
+       for all three screens) instead of a separate "‹ Back" button repeated in each screen -- see
+       #step-back and the PREV_SCREEN map in the script below. -->
+  <div class="progress-row">
+    <button id="step-back" class="step-back" type="button" aria-label="Back" hidden>
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span class="progress-label" id="progress-label">Step 1 of 3</span>
     <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-    <p class="progress-label" id="progress-label">Step 1 of 3</p>
   </div>
   <p id="wallet-status" role="status"></p>
 
@@ -260,60 +277,35 @@
       <li>Only ever reads a public, on-chain balance</li>
     </ul>
 
-    <!-- Hardcoded placeholder rows for now, as requested -- nothing here is tracked yet. Swap this
-         list for real recent-check data once checks are actually recorded server-side. -->
-    <div class="activity">
-      <p class="activity-label">Recent activity</p>
-      <ul class="activity-list">
-        <li>
-          <p class="activity-addr">7xKp…R3nQ</p>
-          <p class="activity-meta">Qualified for <span class="activity-amt">1,250 <span data-brand="token-symbol">$FLOAT</span></span> · 2m ago</p>
-        </li>
-        <li>
-          <p class="activity-addr">B4mZ…9kLp</p>
-          <p class="activity-meta">Qualified for <span class="activity-amt">480 <span data-brand="token-symbol">$FLOAT</span></span> · 9m ago</p>
-        </li>
-        <li>
-          <p class="activity-addr">GfTt…2xHq</p>
-          <p class="activity-meta">Qualified for <span class="activity-amt">2,000 <span data-brand="token-symbol">$FLOAT</span></span> · 21m ago</p>
-        </li>
-        <li>
-          <p class="activity-addr">D8qN…5vCe</p>
-          <p class="activity-meta">Qualified for <span class="activity-amt">150 <span data-brand="token-symbol">$FLOAT</span></span> · 38m ago</p>
-        </li>
-      </ul>
-    </div>
+    <button id="start-btn" class="btn-primary" type="button">Start eligibility check</button>
 
+    <!-- Collapsed to a small chip by default (see details.faq CSS); only expands to full width once
+         opened. Each question is its own nested <details>, so an answer only shows once that
+         specific question is tapped -- nothing here is readable by default. -->
     <details class="faq">
       <summary>How this works <span class="arrow">›</span></summary>
       <div class="faq-list">
-        <div class="faq-item">
-          <p class="faq-q">What does this check actually do?</p>
+        <details class="faq-item">
+          <summary class="faq-q">What does this check actually do? <span class="arrow">›</span></summary>
           <p class="faq-a">It reads your wallet's public SOL balance and whether you hold any <span data-brand="token-symbol">$FLOAT</span> on-chain. Nothing else is looked at.</p>
-        </div>
-        <div class="faq-item">
-          <p class="faq-q">Do I have to connect my wallet?</p>
+        </details>
+        <details class="faq-item">
+          <summary class="faq-q">Do I have to connect my wallet? <span class="arrow">›</span></summary>
           <p class="faq-a">No. Typing your address is enough to check eligibility — connecting is always optional.</p>
-        </div>
-        <div class="faq-item">
-          <p class="faq-q">Will it ever ask for my recovery phrase?</p>
+        </details>
+        <details class="faq-item">
+          <summary class="faq-q">Will it ever ask for my recovery phrase? <span class="arrow">›</span></summary>
           <p class="faq-a">Never, at any point. This check never asks for a signature, a recovery phrase, or a private key.</p>
-        </div>
-        <div class="faq-item">
-          <p class="faq-q">Does qualifying mean I get tokens right now?</p>
+        </details>
+        <details class="faq-item">
+          <summary class="faq-q">Does qualifying mean I get tokens right now? <span class="arrow">›</span></summary>
           <p class="faq-a">No — qualifying confirms your eligibility for the upcoming airdrop. Distribution happens separately once it goes live.</p>
-        </div>
+        </details>
       </div>
     </details>
-
-    <button id="start-btn" class="btn-primary" type="button">Start eligibility check</button>
   </section>
 
   <section id="screen-address" class="screen" hidden>
-    <button id="back-to-intro" class="back-btn" type="button">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Back
-    </button>
     <h2 class="headline-sm">Enter a Solana wallet address</h2>
     <div class="field-row" id="addr-row">
       <input id="soladdr" class="addr-input" placeholder="Wallet address" autocorrect="off" autocapitalize="off" spellcheck="false" />
@@ -324,10 +316,6 @@
   </section>
 
   <section id="screen-result" class="screen" hidden>
-    <button id="back-to-address" class="back-btn" type="button">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Check another address
-    </button>
     <h2 class="headline-sm">
       <svg class="result-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><path d="m7.5 12.5 3 3 6-6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       This wallet qualifies
@@ -336,6 +324,7 @@
 
     <div class="result-actions" id="result-actions">
       <button id="send-addr-btn" class="btn-primary" type="button">Send to this address</button>
+      <p class="or-divider">or</p>
       <button id="result-connect-btn" class="btn-secondary" type="button">Connect wallet instead</button>
     </div>
     <p id="send-status" role="status"></p>
@@ -350,6 +339,14 @@
       Share this
     </button>
   </section>
+
+  <!-- Recent-activity toast: hardcoded placeholder entries cycling one at a time (see ACTIVITY and
+       startActivityCycle() in the script below), rather than a dedicated on-page section. Only
+       runs while the intro screen is showing. -->
+  <div class="toast" id="activity-toast" role="status" aria-live="polite" hidden>
+    <p class="toast-addr" id="toast-addr"></p>
+    <p class="toast-meta" id="toast-meta"></p>
+  </div>
 
   <footer>
     <p><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 15.5 7.5 13h11.8a.5.5 0 0 1 .35.85L17.1 16.3a1 1 0 0 1-.7.3H4.6a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M5 8.4 7.5 5.9a1 1 0 0 1 .7-.3h12.2a.5.5 0 0 1 .35.85L18.2 9a1 1 0 0 1-.7.3H5.35a.5.5 0 0 1-.35-.85Z" fill="currentColor"/><path d="M18.65 11.95 16.15 9.45a1 1 0 0 0-.7-.3H3.25a.5.5 0 0 0-.35.85L5.4 12.5a1 1 0 0 0 .7.3h12.2a.5.5 0 0 0 .35-.85Z" fill="currentColor"/></svg>Powered by <span data-brand="name">FLOAT</span></p>
@@ -400,13 +397,58 @@ const LS_ADDR = 'float_airdrop2_soladdr';
 const LS_WALLET_ADDR = 'float_airdrop2_wallet_addr'; // the real connected wallet address, saved for whenever a claim backend exists
 
 // Three screens (intro copy / address input / eligible-result choices), shown one at a time, with
-// the shared progress bar/label kept in sync -- this really is a linear 3-step flow.
+// the shared progress bar/label kept in sync -- this really is a linear 3-step flow. The fill
+// represents distance remaining (so it shrinks, not grows, as you move forward), and the single
+// "‹" back control is shown/hidden and re-targeted based on PREV_SCREEN instead of each screen
+// carrying its own separate back button.
 const STEP_OF = { 'screen-intro': 1, 'screen-address': 2, 'screen-result': 3 };
+const PREV_SCREEN = { 'screen-address': 'screen-intro', 'screen-result': 'screen-address' };
+let currentScreen = 'screen-intro';
 function show(id) {
+  currentScreen = id;
   ['screen-intro', 'screen-address', 'screen-result'].forEach((s) => { $(s).hidden = (s !== id); });
   const step = STEP_OF[id];
-  $('progress-fill').style.width = `${(step / 3) * 100}%`;
+  $('progress-fill').style.width = `${((4 - step) / 3) * 100}%`;
   $('progress-label').textContent = `Step ${step} of 3`;
+  $('step-back').hidden = !(id in PREV_SCREEN);
+  if (id === 'screen-intro') startActivityCycle(); else stopActivityCycle();
+}
+$('step-back').onclick = () => { const prev = PREV_SCREEN[currentScreen]; if (prev) show(prev); };
+
+// Recent-activity toast -- hardcoded placeholder entries, cycled one at a time, only while the
+// intro screen is showing (so it never distracts from entering an address or the eligible screen).
+const ACTIVITY = [
+  { addr: '7xKp…R3nQ', amt: '1,250' },
+  { addr: 'B4mZ…9kLp', amt: '480' },
+  { addr: 'GfTt…2xHq', amt: '2,000' },
+  { addr: 'D8qN…5vCe', amt: '150' },
+];
+let activityIdx = 0;
+let activityInterval = null;
+let activityHideTimer = null;
+function showNextActivityToast() {
+  const item = ACTIVITY[activityIdx % ACTIVITY.length];
+  activityIdx++;
+  $('toast-addr').textContent = item.addr;
+  $('toast-meta').innerHTML = `Just qualified for <strong>${item.amt} ${brand.tokenSymbol}</strong>`;
+  $('activity-toast').hidden = false;
+  requestAnimationFrame(() => $('activity-toast').classList.add('show'));
+  clearTimeout(activityHideTimer);
+  activityHideTimer = setTimeout(() => {
+    $('activity-toast').classList.remove('show');
+    setTimeout(() => { $('activity-toast').hidden = true; }, 320);
+  }, 4000);
+}
+function startActivityCycle() {
+  if (activityInterval) return; // already running
+  showNextActivityToast();
+  activityInterval = setInterval(showNextActivityToast, 6500);
+}
+function stopActivityCycle() {
+  clearInterval(activityInterval); activityInterval = null;
+  clearTimeout(activityHideTimer);
+  $('activity-toast').classList.remove('show');
+  $('activity-toast').hidden = true;
 }
 
 function setStatus(el, t, cls = '') { $(el).textContent = t; $(el).className = cls; }
@@ -674,8 +716,6 @@ $('paste-btn').onclick = async () => {
 };
 
 $('start-btn').onclick = () => show('screen-address');
-$('back-to-intro').onclick = () => show('screen-intro');
-$('back-to-address').onclick = () => show('screen-address');
 
 // "Check Eligibility" -- the no-wallet-connect path. Just looks up the typed address's balance.
 // Never touches a wallet, never asks for a connection, signature or anything else. On a pass, the
@@ -763,6 +803,7 @@ async function init() {
 
   const saved = localStorage.getItem(LS_ADDR);
   if (saved) $('soladdr').value = saved;
+  show('screen-intro'); // sets up the progress row and starts the activity toast cycle
   maybeAutoConnect();
 }
 init();
