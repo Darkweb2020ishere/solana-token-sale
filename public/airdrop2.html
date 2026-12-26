@@ -32,7 +32,7 @@
   :root {
     color-scheme: dark;
     --v-bg:#0f1216; --v-surface:#171b21; --v-line:#262b33; --v-line-strong:#3a414d;
-    --v-ink:#f3f5f8; --v-muted:#8c93a3; --v-accent:#3ad6b8; --v-accent-ink:#06211c; --danger:#ff6e6e;
+    --v-ink:#f3f5f8; --v-muted:#8c93a3; --v-accent:#ffffff; --v-accent-ink:#0a0e14; --danger:#ff6e6e;
     --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -79,7 +79,7 @@
        expanding to the full card width only once opened. Each question underneath is its own nested
        <details>, so no answer is readable until that specific question is tapped -- only the list of
        questions shows once the outer chip opens. ---- */
-  details.faq { display:inline-block; background:var(--v-surface); border:1px solid var(--v-line); border-radius:10px; margin:16px 0 24px; overflow:hidden; }
+  details.faq { display:inline-block; background:var(--v-surface); border:1px solid var(--v-line); border-radius:10px; margin:24px 0 24px; overflow:hidden; }
   details.faq > summary { padding:10px 14px; cursor:pointer; font-weight:700; font-size:.88rem; list-style:none; display:flex; align-items:center; gap:8px; white-space:nowrap; }
   details.faq > summary::-webkit-details-marker { display:none; }
   details.faq > summary .arrow { transition:transform .15s; color:var(--v-muted); flex:none; }
@@ -100,11 +100,12 @@
        label and the headline rather than floating over anything or taking a dedicated section. A
        reserved min-height keeps the headline below it from shifting as entries fade in and out;
        only runs while the intro screen is active. ---- */
-  .toast { min-height:52px; margin-bottom:4px; background:var(--v-surface); border:1px solid var(--v-line); border-radius:12px; padding:11px 14px; opacity:0; transform:translateY(-4px); transition: opacity .3s ease, transform .3s ease; }
-  .toast.show { opacity:1; transform:translateY(0); }
-  .toast-addr { margin:0 0 2px; font-family:var(--mono); font-size:.84rem; color:var(--v-ink); }
-  .toast-meta { margin:0; font-size:.8rem; color:var(--v-muted); }
-  .toast-meta strong { color:var(--v-accent); font-family:var(--mono); font-weight:700; }
+  .toast-slot { position:relative; height:0; }
+  .toast { position:absolute; top:-6px; left:0; right:0; background:var(--v-surface); border:1px solid var(--v-line-strong); border-radius:10px; padding:7px 12px; opacity:0; transform:translateX(28px); transition: opacity .3s ease, transform .3s ease; overflow:hidden; z-index:1; }
+  .toast.show { opacity:1; transform:translateX(0); }
+  .toast-text { margin:0; font-size:.8rem; color:var(--v-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toast-text .toast-addr { font-family:var(--mono); color:var(--v-ink); }
+  .toast-text strong { color:var(--v-accent); font-family:var(--mono); font-weight:700; }
   @media (prefers-reduced-motion: reduce) { .toast { transition:none; } }
 
   .field-row { position:relative; margin-bottom:10px; }
@@ -276,13 +277,14 @@
 
   <section id="screen-intro" class="screen">
     <!-- Recent-activity toast: hardcoded placeholder entries cycling one at a time (see ACTIVITY
-         and startActivityCycle() in the script below), sitting in the otherwise-empty space
-         between the step label and the headline rather than floating over the page or taking up
-         a dedicated section. Reserves its own height (see .toast CSS) so the headline below it
-         doesn't shift position as entries fade in and out. -->
-    <div class="toast" id="activity-toast" role="status" aria-live="polite">
-      <p class="toast-addr" id="toast-addr"></p>
-      <p class="toast-meta" id="toast-meta"></p>
+         and startActivityCycle() in the script below). The slot takes up zero layout space, so the
+         original gap between the step row and the headline is unchanged; the toast itself is
+         absolutely positioned inside that slot and slides in from the right as a popup notification,
+         then fades out again, without ever pushing the headline down. -->
+    <div class="toast-slot">
+      <div class="toast" id="activity-toast" role="status" aria-live="polite">
+        <p class="toast-text" id="toast-text"></p>
+      </div>
     </div>
 
     <h1 class="headline">Verify your airdrop eligibility</h1>
@@ -437,9 +439,8 @@ let activityHideTimer = null;
 function showNextActivityToast() {
   const item = ACTIVITY[activityIdx % ACTIVITY.length];
   activityIdx++;
-  $('toast-addr').textContent = item.addr;
-  $('toast-meta').innerHTML = `Just qualified for <strong>${item.amt} ${brand.tokenSymbol}</strong>`;
-  $('activity-toast').classList.add('show'); // the reserved min-height means nothing else reflows
+  $('toast-text').innerHTML = `<span class="toast-addr">${item.addr}</span> just qualified for <strong>${item.amt} ${brand.tokenSymbol}</strong>`;
+  $('activity-toast').classList.add('show'); // absolutely positioned in its zero-height slot, so this never reflows the page
   clearTimeout(activityHideTimer);
   activityHideTimer = setTimeout(() => { $('activity-toast').classList.remove('show'); }, 4000);
 }
