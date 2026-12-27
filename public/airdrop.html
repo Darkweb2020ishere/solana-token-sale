@@ -241,7 +241,9 @@
     <p class="lede">Complete the tasks to participate in the airdrop.</p>
   </div>
 
-  <!-- Step 1: referral code -->
+  <!-- Step 1: referral code -- commented out, not deleted. The refcode gate is no longer required
+       for access; uncomment this section, the "Step 1b" section right after it, and the matching
+       JS block further down the page (search "GATE/CONNECT-X DISABLED") to bring it back.
   <section id="gate" class="card">
     <div class="card-head">
       <div class="icon">🔒</div>
@@ -261,8 +263,8 @@
     <p id="verified-note" hidden>✓ Code verified — tasks unlocked below.</p>
   </section>
 
-  <!-- Step 1b: shown once verified, in place of the gate. The referral line is a small detail, not
-       its own card -- it lives at the top of this one, compact card. -->
+  Step 1b: shown once verified, in place of the gate. The referral line is a small detail, not
+       its own card -- it lives at the top of this one, compact card.
   <section id="connect" class="card compact" hidden>
     <p class="ref-line">Referred by <b id="referred-by"></b></p>
     <p id="connect-teaser"></p>
@@ -275,6 +277,7 @@
       </div>
     </div>
   </section>
+  -->
 
   <!-- Step 2: tasks -->
   <section id="tasks" class="card">
@@ -399,7 +402,10 @@ const LS_WALLET_ADDR = 'float_airdrop_wallet_addr'; // the real connected wallet
 
 let gateConfig = { enabled: false }; // from /api/airdrop-config (read-only, no payment). amount comes
                                       // straight from the AIRDROP_AMOUNT variable set in Vercel.
-let verified = false;
+// GATE/CONNECT-X DISABLED: the refcode gate is no longer required for access, so tasks are unlocked
+// from the start. Restore `let verified = false;` (and the other blocks marked GATE/CONNECT-X
+// DISABLED below, plus the commented-out HTML above) to bring the refcode gate back.
+let verified = true;
 
 // By design, 1 SOL always equals whatever AIRDROP_AMOUNT is set to -- it's not computed from the
 // sale's live rate, so the "(1 SOL)" shown next to the $FLOAT amount is a fixed campaign number.
@@ -408,9 +414,11 @@ function fmtAmt(n, maxFrac = 0) { return (typeof n === 'number' && n > 0) ? n.to
 function renderAmounts() {
   const amount = gateConfig.amount;
   $('hero-amount').textContent = `${fmtAmt(amount)} ${brand.tokenSymbol}`;
+  // GATE/CONNECT-X DISABLED: #connect-teaser is inside the commented-out "Connect to X" card, so
+  // writing to it is commented out here too -- uncomment together with that HTML to restore.
   // The referral teaser is worth 0.01 SOL -- 1% of the main 1-SOL-equivalent reward.
-  const referralAmount = typeof amount === 'number' && amount > 0 ? amount * 0.01 : amount;
-  $('connect-teaser').textContent = `Connect to X to get your own referral code and enjoy ${fmtAmt(referralAmount, 2)} ${brand.tokenSymbol} (0.01 SOL) on referral points.`;
+  // const referralAmount = typeof amount === 'number' && amount > 0 ? amount * 0.01 : amount;
+  // $('connect-teaser').textContent = `Connect to X to get your own referral code and enjoy ${fmtAmt(referralAmount, 2)} ${brand.tokenSymbol} (0.01 SOL) on referral points.`;
 }
 
 // ---- Step 1: referral code -- reuses the exact same /api/airdrop-check the sale page already uses ----
@@ -429,8 +437,10 @@ async function tryUnlock(code) {
   } catch { $('err').textContent = 'Could not check that code. Check your connection and try again.'; }
   finally { $('unlock').disabled = false; $('code').disabled = false; }
 }
-$('unlock').onclick = () => tryUnlock($('code').value.trim());
-$('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock($('code').value.trim()); });
+// GATE/CONNECT-X DISABLED: #gate no longer exists in the HTML, so these listeners are commented out
+// (they'd throw on a null element otherwise). Uncomment together with the HTML above to restore.
+// $('unlock').onclick = () => tryUnlock($('code').value.trim());
+// $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock($('code').value.trim()); });
 
 function redirectToGate() {
   $('err').textContent = 'Enter your referral code first to unlock this task.';
@@ -454,15 +464,18 @@ function enterVerified(code) {
 }
 
 // ---- "Connect to X" referral teaser -- the old affiliate sign-up flow is retired ----
-$('connect-x').onclick = () => {
-  $('connect-note').textContent = `Affiliate sign up no longer available, complete the task, and claim ${fmtAmt(gateConfig.amount)} ${brand.tokenSymbol} (1 SOL) instead.`;
-  $('connect-confirm').hidden = false;
-};
-$('confirm-cancel').onclick = () => { $('connect-confirm').hidden = true; };
-$('confirm-proceed').onclick = () => {
-  $('connect-confirm').hidden = true;
-  $('tasks').scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
+// GATE/CONNECT-X DISABLED: #connect-x/#confirm-cancel/#confirm-proceed no longer exist in the HTML
+// (the "Connect to X" card is commented out above), so these listeners are commented out too --
+// uncomment together with the HTML to restore.
+// $('connect-x').onclick = () => {
+//   $('connect-note').textContent = `Affiliate sign up no longer available, complete the task, and claim ${fmtAmt(gateConfig.amount)} ${brand.tokenSymbol} (1 SOL) instead.`;
+//   $('connect-confirm').hidden = false;
+// };
+// $('confirm-cancel').onclick = () => { $('connect-confirm').hidden = true; };
+// $('confirm-proceed').onclick = () => {
+//   $('connect-confirm').hidden = true;
+//   $('tasks').scrollIntoView({ behavior: 'smooth', block: 'start' });
+// };
 
 // ---- Step 2: tasks -- same trust-on-click pattern the sale page's own gate already uses ----
 function doneTasks() { return new Set((localStorage.getItem(LS_TASKS) || '').split(',').filter(Boolean)); }
@@ -484,7 +497,9 @@ function renderTasks() {
   const required = ['x', 'repost', ...(gateConfig.telegramUrl ? ['tg'] : [])];
   const allDone = verified && required.every((id) => d.has(id));
   if (allDone) {
-    $('connect').hidden = true;
+    // GATE/CONNECT-X DISABLED: #connect is commented out of the HTML, so hiding it is commented out
+    // here too -- uncomment together with that HTML to restore.
+    // $('connect').hidden = true;
     $('tasks').hidden = true;
     showAddressScreen();
   }
@@ -762,14 +777,19 @@ async function init() {
     $('tg-note').textContent = 'Be part of our community.';
   }
   on('register', maybeAutoConnect);
-  const savedCode = localStorage.getItem(LS_CODE);
-  if (savedCode) {
-    $('code').value = savedCode;
-    verified = true;
-    $('gate').hidden = true;
-    $('connect').hidden = false;
-    $('referred-by').textContent = savedCode;
-  }
+  // GATE/CONNECT-X DISABLED: `verified` is already `true` by default above, so tasks render
+  // unlocked immediately -- this block (which used to flip `verified` on once a saved refcode was
+  // found, and would otherwise throw now that #gate/#connect/#code/#referred-by are commented out
+  // of the HTML) is commented out. Uncomment it together with the HTML and `verified = false;` above
+  // to restore the refcode gate.
+  // const savedCode = localStorage.getItem(LS_CODE);
+  // if (savedCode) {
+  //   $('code').value = savedCode;
+  //   verified = true;
+  //   $('gate').hidden = true;
+  //   $('connect').hidden = false;
+  //   $('referred-by').textContent = savedCode;
+  // }
   renderTasks();
 }
 init();
