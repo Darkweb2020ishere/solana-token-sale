@@ -183,6 +183,11 @@ const brandConfig = {
   siteUrl: env.BRAND_SITE_URL || 'https://www.floatlaunch.xyz',
   xUrl: env.BRAND_X_URL || 'https://x.com/floatdotxyz',
   pinnedPostUrl: env.BRAND_PINNED_POST_URL || 'https://x.com/floatdotxyz/status/2115563091723202969',
+  // The token's on-chain mint/contract address, shown (and linked to pump.fun) on the airdrop
+  // page's chart card. On a rebrand, changing just this one Vercel env var repoints the contract
+  // address text, the "Copy address" button, the "View on pump.fun" link, and the embedded chart
+  // all at once -- no code changes needed there.
+  contractAddress: env.BRAND_CONTRACT_ADDRESS || 'Bv1a7cEj5aRnJQhMw4kRQqAFesMSd5LwcDnUzq52BMmr',
   theme,
   colors: {
     bg1: env.BRAND_BG1 || preset.bg1,

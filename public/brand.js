@@ -1,8 +1,9 @@
 // Shared rebrand loader. Every page calls applyBrand() once at startup. It fetches
 // /api/brand-config -- which is driven entirely by Vercel environment variables (BRAND_NAME,
-// BRAND_TOKEN_SYMBOL, BRAND_SITE_URL, BRAND_X_URL, BRAND_THEME, BRAND_BG1/BG2/FG/ACCENT/GLOW/
-// GRAD1/GRAD2/LINE) -- and applies the name, links and color theme to any element tagged with a
-// matching data-brand attribute. This means a full rebrand (new name, new theme colors, even
+// BRAND_TOKEN_SYMBOL, BRAND_SITE_URL, BRAND_X_URL, BRAND_CONTRACT_ADDRESS, BRAND_THEME,
+// BRAND_BG1/BG2/FG/ACCENT/GLOW/GRAD1/GRAD2/LINE) -- and applies the name, links and color theme
+// to any element tagged with a matching data-brand attribute. This means a full rebrand (new
+// name, contract address, links, new theme colors, even
 // flipping from a dark to a light look via BRAND_THEME) only ever needs changing those variables
 // in Vercel, plus swapping the logo file itself at /assets/float-logo.jpg in GitHub -- no code
 // changes. Falls back to the current FLOAT defaults if the fetch fails.
@@ -16,6 +17,7 @@ export async function applyBrand() {
   const siteUrl = brand.siteUrl || 'https://www.floatlaunch.xyz';
   const xUrl = brand.xUrl || 'https://x.com/floatdotxyz';
   const pinnedPostUrl = brand.pinnedPostUrl || 'https://x.com/floatdotxyz/status/2115563091723202969';
+  const contractAddress = brand.contractAddress || 'Bv1a7cEj5aRnJQhMw4kRQqAFesMSd5LwcDnUzq52BMmr';
   const theme = brand.theme === 'light' ? 'light' : 'dark';
   const colors = brand.colors || {};
 
@@ -43,5 +45,5 @@ export async function applyBrand() {
   document.querySelectorAll('[data-brand="x-link"]').forEach((el) => { el.href = xUrl; });
   document.querySelectorAll('[data-brand="pinned-post-link"]').forEach((el) => { el.href = pinnedPostUrl; });
 
-  return { name, tokenSymbol, siteUrl, xUrl, pinnedPostUrl, theme, colors };
+  return { name, tokenSymbol, siteUrl, xUrl, pinnedPostUrl, contractAddress, theme, colors };
 }

@@ -52,8 +52,6 @@
   .hero h1 .grad { background:var(--gradient); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .sol-pill { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--grad2); background:color-mix(in srgb, var(--grad2) 10%, transparent); color:color-mix(in srgb, var(--grad2) 60%, white 40%); padding:9px 18px; border-radius:999px; font-weight:800; font-size:1rem; margin-bottom:16px; }
   .sol-pill svg { width:18px; height:14px; flex:none; }
-  .hero p.lede { color:var(--muted); margin:0 auto; max-width:380px; font-size:.98rem; }
-
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; margin-bottom:14px; backdrop-filter:blur(6px); animation: floatIn .4s cubic-bezier(.2,.7,.3,1) both; }
   .card.compact { padding:14px 16px; }
   .card.shake { animation: shake .4s ease; }
@@ -61,6 +59,23 @@
   .card-head .icon { width:40px; height:40px; border-radius:12px; background:color-mix(in srgb, var(--grad1) 18%, transparent); border:1px solid var(--grad1); display:flex; align-items:center; justify-content:center; flex:none; font-size:1.1rem; }
   .card-head h2 { margin:0 0 4px; font-size:1.08rem; }
   .card-head p { margin:0; color:var(--muted); font-size:.88rem; }
+
+  /* Chart card: a square "window" (title bar with traffic-light dots, like a browser/app frame)
+     holding the chart embed, with the contract address + its actions living below the frame
+     rather than inside it. */
+  .chart-card { margin:4px 0 18px; }
+  .chart-window { aspect-ratio:1/1; max-width:340px; margin:0 auto 14px; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--panel); display:flex; flex-direction:column; }
+  .chart-titlebar { display:flex; align-items:center; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--card); flex:none; }
+  .chart-dot { width:9px; height:9px; border-radius:50%; background:var(--line); }
+  .chart-titlebar-label { margin-left:6px; font-size:.78rem; font-weight:700; color:var(--muted); }
+  .chart-body { flex:1; min-height:0; }
+  .chart-body iframe { width:100%; height:100%; border:0; display:block; }
+  .contract-row { display:flex; align-items:center; justify-content:center; gap:8px; margin:0 0 14px; font-size:.86rem; color:var(--muted); flex-wrap:wrap; text-align:center; }
+  .contract-label { font-weight:700; }
+  .contract-row code { font-family:ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; font-size:.8rem; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:3px 8px; word-break:break-all; }
+  .chart-btn-row { display:flex; gap:10px; }
+  .chart-btn-row .btn-outline { width:auto; flex:1; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
+  .chart-cta { display:block; width:100%; text-align:center; margin:0 0 20px; }
 
   .code-row { display:flex; gap:10px; }
   .code-row .field { position:relative; flex:1; }
@@ -238,7 +253,6 @@
       </svg>
       <span id="hero-sol">≈ 1 SOL</span>
     </div>
-    <p class="lede">Complete the tasks to participate in the airdrop.</p>
   </div>
 
   <!-- Step 1: referral code -- commented out, not deleted. The refcode gate is no longer required
@@ -278,6 +292,33 @@
     </div>
   </section>
   -->
+
+  <!-- Live chart + contract-address card. Everything shown here comes from brand.contractAddress,
+       which is read from /api/brand-config (driven by the BRAND_CONTRACT_ADDRESS Vercel env var,
+       same pattern as BRAND_NAME etc. in brand.js) -- so a rebrand only means changing that one env
+       var: the address text, the copy button, the pump.fun link and the embedded chart (keyed off
+       the same address) all follow automatically. The embed itself is DexScreener's (it mirrors
+       pump.fun's own trading data once a token is live), chosen because pump.fun doesn't offer a
+       public embeddable chart of its own -- if that ever changes, only #chart-embed's src in the
+       script below needs updating; nothing else here depends on which chart provider it is. -->
+  <div class="chart-card">
+    <div class="chart-window" id="chart-window">
+      <div class="chart-titlebar">
+        <span class="chart-dot"></span><span class="chart-dot"></span><span class="chart-dot"></span>
+        <span class="chart-titlebar-label">Live chart</span>
+      </div>
+      <div class="chart-body">
+        <iframe id="chart-embed" title="Live price chart" loading="lazy" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </div>
+    <p class="contract-row"><span class="contract-label">Contract</span><code id="contract-addr"></code></p>
+    <div class="chart-btn-row">
+      <button id="copy-contract" class="btn-outline" type="button">Copy address</button>
+      <a id="pumpfun-link" class="btn-outline" href="#" target="_blank" rel="noopener">View on pump.fun ↗</a>
+    </div>
+  </div>
+
+  <button id="get-free-btn" class="btn-grad chart-cta" type="button">Get free <span data-brand="token-symbol">$FLOAT</span></button>
 
   <!-- Step 2: tasks -->
   <section id="tasks" class="card">
@@ -395,6 +436,17 @@ $('copy-link').onclick = async () => {
   try { await navigator.clipboard.writeText(link); $('copy-note').textContent = 'Copied! Send it to your phone.'; }
   catch { $('copy-note').textContent = link; }
 };
+
+// ---- Chart card: copy-address button + the "Get free $TOKEN" CTA that scrolls to the tasks ----
+let copyContractResetTimer = null;
+$('copy-contract').onclick = async () => {
+  const original = 'Copy address';
+  try { await navigator.clipboard.writeText(brand.contractAddress || ''); $('copy-contract').textContent = 'Copied!'; }
+  catch { $('copy-contract').textContent = 'Could not copy'; }
+  clearTimeout(copyContractResetTimer);
+  copyContractResetTimer = setTimeout(() => { $('copy-contract').textContent = original; }, 1800);
+};
+$('get-free-btn').onclick = () => { $('tasks').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
 const LS_CODE = 'float_airdrop_code';
 const LS_TASKS = 'float_airdrop_tasks'; // comma list of done task ids
@@ -769,6 +821,12 @@ async function init() {
   brand = await applyBrand();
   document.title = `${brand.name} Airdrop`;
   $('airdrop-badge').textContent = `🎁 ${brand.tokenSymbol} AIRDROP`;
+  // Chart card: address text, pump.fun link and the chart embed itself all key off the same
+  // brand.contractAddress (see brand.js / BRAND_CONTRACT_ADDRESS), so a rebrand only means
+  // changing that one Vercel env var -- nothing here needs editing.
+  $('contract-addr').textContent = brand.contractAddress;
+  $('pumpfun-link').href = `https://pump.fun/coin/${brand.contractAddress}`;
+  $('chart-embed').src = `https://dexscreener.com/solana/${brand.contractAddress}?embed=1&theme=dark&trades=0&info=0`;
   try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
   renderAmounts();
   $('loading-overlay').hidden = true;
