@@ -36,7 +36,14 @@
     --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin:0; color:var(--v-ink); font:16px/1.55 -apple-system, system-ui, sans-serif; background:var(--v-bg); min-height:100vh; }
+  /* overflow-x:hidden on both html and body is the standard fix for the iOS Safari
+     "page jitters/zooms" bug: the activity popup slides in via `transform:translateX`
+     from just past its own right edge (see .toast below), and on iOS that momentary
+     off-screen geometry can get counted as real page width, making Safari briefly
+     rubber-band/rescale the whole viewport. Pinning overflow-x here stops that without
+     changing how anything looks. */
+  html { overflow-x:hidden; }
+  body { margin:0; overflow-x:hidden; color:var(--v-ink); font:16px/1.55 -apple-system, system-ui, sans-serif; background:var(--v-bg); min-height:100vh; }
   /* main is a flex column at least one viewport tall, with the footer's margin-top:auto (below)
      pushing it down to flush with the bottom of the viewport whenever the screen content is short
      (e.g. the address screen) -- but never fixed in place, so a tall screen (the FAQ expanded, lots
