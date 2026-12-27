@@ -49,9 +49,13 @@
   nav.menu a.active { color:var(--fg); border-color:var(--accent); }
   header a.x { width:34px; height:34px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--fg); text-decoration:none; font-weight:700; flex:none; transition: transform .15s ease; }
   header a.x:active { transform: scale(.92); }
-  .bell-btn { width:34px; height:34px; border-radius:50%; border:1px solid var(--line); background:transparent; display:flex; align-items:center; justify-content:center; color:var(--fg); flex:none; padding:0; transition: transform .15s ease; }
+  .bell-btn { position:relative; width:34px; height:34px; border-radius:50%; border:1px solid var(--line); background:transparent; display:flex; align-items:center; justify-content:center; color:var(--fg); flex:none; padding:0; transition: transform .15s ease; }
   .bell-btn:active { transform: scale(.92); }
   .bell-btn svg { width:17px; height:17px; }
+  .bell-btn.ring { animation: bellRing .4s ease; }
+  @keyframes bellRing { 0% { transform:scale(1) rotate(0); } 25% { transform:scale(1.12) rotate(-8deg); } 55% { transform:scale(1.12) rotate(8deg); } 80% { transform:scale(1) rotate(-3deg); } 100% { transform:scale(1) rotate(0); } }
+  @media (prefers-reduced-motion: reduce) { .bell-btn.ring { animation:none; } }
+  .bell-count { position:absolute; top:-3px; right:-3px; min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:var(--grad1); color:#1a0a33; font-size:.62rem; font-weight:800; line-height:16px; text-align:center; }
 
   .hero { text-align:center; padding:22px 6px 20px; }
   .airdrop-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--grad1); color:color-mix(in srgb, var(--grad1) 55%, var(--contrast) 45%); background:color-mix(in srgb, var(--grad1) 12%, transparent); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:22px; }
@@ -88,11 +92,18 @@
   .chart-skeleton { position:absolute; inset:0; background:linear-gradient(90deg, var(--panel) 25%, var(--card) 50%, var(--panel) 75%); background-size:200% 100%; animation:chartPulse 1.4s ease-in-out infinite; }
   @keyframes chartPulse { 0% { background-position:200% 0; } 100% { background-position:-200% 0; } }
   @media (prefers-reduced-motion: reduce) { .chart-skeleton { animation:none; } }
-  .contract-row { display:flex; align-items:center; justify-content:center; gap:8px; margin:0 0 14px; font-size:.86rem; color:var(--muted); flex-wrap:wrap; text-align:center; }
+  .chart-fallback { position:absolute; inset:0; z-index:2; display:flex; align-items:center; justify-content:center; padding:18px; text-align:center; background:var(--panel); }
+  .chart-fallback p { margin:0; font-size:.82rem; color:var(--muted); }
+  .chart-fallback a { color:var(--fg); font-weight:700; }
+  /* Stacked (label above, address below) rather than side-by-side, so the address gets the card's
+     full width to itself -- combined with nowrap + its own horizontal scroll, this keeps it to one
+     line on every phone size instead of wrapping to two. */
+  .contract-row { display:flex; flex-direction:column; align-items:center; gap:4px; margin:0 0 12px; font-size:.8rem; color:var(--muted); text-align:center; }
   .contract-label { font-weight:700; }
-  .contract-row code { font-family:ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; font-size:.8rem; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:3px 8px; word-break:break-all; }
+  .contract-row code { display:block; max-width:100%; font-family:ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; font-size:.68rem; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:4px 10px; white-space:nowrap; overflow-x:auto; }
   .chart-btn-row { display:flex; gap:10px; }
   .chart-btn-row .btn-outline { width:auto; flex:1; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
+  .btn-small.btn-outline { padding:8px 12px; font-size:.78rem; font-weight:700; }
   .chart-cta { display:block; width:100%; text-align:center; margin:0 0 20px; }
 
   .code-row { display:flex; gap:10px; }
@@ -252,12 +263,16 @@
       <a href="/airdrop.html" class="active" aria-current="page">Airdrop</a>
     </nav>
     <a class="x" href="https://x.com/floatdotxyz" target="_blank" rel="noopener" data-brand="x-link">𝕏</a>
-    <!-- Recent-claim notifications live off this bell: see .activity-toast in the hero below. -->
+    <!-- Recent-claim notifications live off this bell: see .activity-toast in the hero below. The
+         count badge (and the brief "ring" wobble each time a new one appears, see ringBell() in the
+         script below) is the visual thread tying the toast back to this icon -- it ticks up exactly
+         when a toast does, like a missed-notification counter. -->
     <button class="bell-btn" id="bell-btn" type="button" aria-label="Recent claims">
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <path d="M12 3a6 6 0 0 0-6 6v3.1c0 .5-.2 1-.5 1.4L4 15.5c-.6.8 0 2 1 2h14c1 0 1.6-1.2 1-2l-1.5-2c-.3-.4-.5-.9-.5-1.4V9a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
         <path d="M9.5 19a2.5 2.5 0 0 0 5 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
       </svg>
+      <span class="bell-count" id="bell-count" hidden>0</span>
     </button>
   </header>
 
@@ -345,15 +360,27 @@
       </div>
       <div class="chart-body">
         <!-- Pulses until the iframe's onload fires (see script below), so there's something on
-             screen immediately on a slow connection instead of a blank box. -->
+             screen immediately on a slow connection instead of a blank box. If it still hasn't
+             loaded after CHART_TIMEOUT_MS (see script), this is swapped for a plain fallback
+             message + pump.fun link instead of pulsing forever. -->
         <div class="chart-skeleton" id="chart-skeleton"></div>
-        <iframe id="chart-embed" title="Live price chart" loading="eager" fetchpriority="high" referrerpolicy="no-referrer"></iframe>
+        <div class="chart-fallback" id="chart-fallback" hidden>
+          <p>Chart didn't load -- <a id="chart-fallback-link" href="#" target="_blank" rel="noopener">view it on pump.fun</a> instead.</p>
+        </div>
+        <!-- No referrerpolicy here on purpose: some chart embeds (including this one) check the
+             referring domain server-side before deciding whether to render, so forcing
+             "no-referrer" could make the embed fail silently on some browsers/networks while
+             working on others -- worth keeping in mind if the chart ever stops loading again. -->
+        <iframe id="chart-embed" title="Live price chart" loading="eager" fetchpriority="high"></iframe>
       </div>
     </div>
-    <p class="contract-row"><span class="contract-label">Contract</span><code id="contract-addr"></code></p>
+    <div class="contract-row">
+      <span class="contract-label">Contract address</span>
+      <code id="contract-addr"></code>
+    </div>
     <div class="chart-btn-row">
-      <button id="copy-contract" class="btn-outline" type="button">Copy address</button>
-      <a id="pumpfun-link" class="btn-outline" href="#" target="_blank" rel="noopener">View on pump.fun ↗</a>
+      <button id="copy-contract" class="btn-outline btn-small" type="button">Copy address</button>
+      <a id="pumpfun-link" class="btn-outline btn-small" href="#" target="_blank" rel="noopener">View on pump.fun ↗</a>
     </div>
   </div>
 
@@ -501,12 +528,27 @@ const ACTIVITY = [
 let activityIdx = 0;
 let activityInterval = null;
 let activityHideTimer = null;
+let bellCount = 0;
+
+// Bumps the bell + its count in lockstep with a toast appearing, so the two are visibly the same
+// event -- the count is the "missed notifications" cue, the wobble is the moment-to-moment one.
+function ringBell() {
+  bellCount++;
+  const countEl = $('bell-count');
+  countEl.textContent = bellCount > 9 ? '9+' : String(bellCount);
+  countEl.hidden = false;
+  const bell = $('bell-btn');
+  bell.classList.remove('ring');
+  void bell.offsetWidth; // restart the animation if it's still mid-way through a previous ring
+  bell.classList.add('ring');
+}
 
 function showNextActivityToast() {
   const item = ACTIVITY[activityIdx % ACTIVITY.length];
   activityIdx++;
   $('activity-text').innerHTML = `<span class="activity-addr">${item.addr}</span> just claimed <strong>${item.amt} ${brand.tokenSymbol}</strong>`;
   $('activity-toast').classList.add('show');
+  ringBell();
   clearTimeout(activityHideTimer);
   activityHideTimer = setTimeout(() => { $('activity-toast').classList.remove('show'); }, 4000);
 }
@@ -911,9 +953,17 @@ async function init() {
   // brand.contractAddress (see brand.js / BRAND_CONTRACT_ADDRESS), so a rebrand only means
   // changing that one Vercel env var -- nothing here needs editing.
   $('contract-addr').textContent = brand.contractAddress;
-  $('pumpfun-link').href = `https://pump.fun/coin/${brand.contractAddress}`;
+  const pumpFunUrl = `https://pump.fun/coin/${brand.contractAddress}`;
+  $('pumpfun-link').href = pumpFunUrl;
+  $('chart-fallback-link').href = pumpFunUrl;
   $('chart-embed').src = `https://dexscreener.com/solana/${brand.contractAddress}?embed=1&theme=dark&trades=0&info=0`;
-  $('chart-embed').onload = () => { $('chart-skeleton').hidden = true; };
+  let chartLoaded = false;
+  $('chart-embed').onload = () => { chartLoaded = true; $('chart-skeleton').hidden = true; };
+  // If the chart still hasn't loaded after a while (slow/blocked connection), stop pulsing forever
+  // and show a plain pump.fun link instead.
+  setTimeout(() => {
+    if (!chartLoaded) { $('chart-skeleton').hidden = true; $('chart-fallback').hidden = false; }
+  }, 9000);
   startActivityCycle();
   try { gateConfig = await (await fetch('/api/airdrop-config')).json(); } catch { gateConfig = { enabled: false }; }
   renderAmounts();
