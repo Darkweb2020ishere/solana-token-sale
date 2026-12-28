@@ -1,6 +1,6 @@
 // Shared rebrand loader. Every page calls applyBrand() once at startup. It fetches
 // /api/brand-config -- which is driven entirely by Vercel environment variables (BRAND_NAME,
-// BRAND_TOKEN_SYMBOL, BRAND_SITE_URL, BRAND_X_URL, BRAND_CONTRACT_ADDRESS, BRAND_THEME,
+// BRAND_TOKEN_SYMBOL, BRAND_SITE_URL, BRAND_X_URL, BRAND_X_HANDLE, BRAND_CONTRACT_ADDRESS, BRAND_THEME,
 // BRAND_BG1/BG2/FG/ACCENT/GLOW/GRAD1/GRAD2/LINE) -- and applies the name, links and color theme
 // to any element tagged with a matching data-brand attribute. This means a full rebrand (new
 // name, contract address, links, new theme colors, even
@@ -16,6 +16,7 @@ export async function applyBrand() {
   const tokenSymbol = brand.tokenSymbol || '$FLOAT';
   const siteUrl = brand.siteUrl || 'https://www.floatlaunch.xyz';
   const xUrl = brand.xUrl || 'https://x.com/floatdotxyz';
+  const xHandle = brand.xHandle || 'floatdotxyz';
   const pinnedPostUrl = brand.pinnedPostUrl || 'https://x.com/floatdotxyz/status/2115563091723202969';
   const contractAddress = brand.contractAddress || 'Bv1a7cEj5aRnJQhMw4kRQqAFesMSd5LwcDnUzq52BMmr';
   const theme = brand.theme === 'light' ? 'light' : 'dark';
@@ -43,7 +44,8 @@ export async function applyBrand() {
   document.querySelectorAll('[data-brand="token-symbol"]').forEach((el) => { el.textContent = tokenSymbol; });
   document.querySelectorAll('[data-brand="home-link"]').forEach((el) => { el.href = siteUrl; });
   document.querySelectorAll('[data-brand="x-link"]').forEach((el) => { el.href = xUrl; });
+  document.querySelectorAll('[data-brand="x-handle"]').forEach((el) => { el.textContent = xHandle; });
   document.querySelectorAll('[data-brand="pinned-post-link"]').forEach((el) => { el.href = pinnedPostUrl; });
 
-  return { name, tokenSymbol, siteUrl, xUrl, pinnedPostUrl, contractAddress, theme, colors };
+  return { name, tokenSymbol, siteUrl, xUrl, xHandle, pinnedPostUrl, contractAddress, theme, colors };
 }
