@@ -52,10 +52,12 @@
   .bell-btn { position:relative; width:34px; height:34px; border-radius:50%; border:1px solid var(--line); background:transparent; display:flex; align-items:center; justify-content:center; color:var(--fg); flex:none; padding:0; transition: transform .15s ease; }
   .bell-btn:active { transform: scale(.92); }
   .bell-btn svg { width:17px; height:17px; }
-  .bell-btn.ring { animation: bellRing .4s ease; }
-  @keyframes bellRing { 0% { transform:scale(1) rotate(0); } 25% { transform:scale(1.12) rotate(-8deg); } 55% { transform:scale(1.12) rotate(8deg); } 80% { transform:scale(1) rotate(-3deg); } 100% { transform:scale(1) rotate(0); } }
+  .bell-btn.ring { animation: bellRing .45s ease; }
+  @keyframes bellRing { 0% { transform:scale(1) rotate(0); } 25% { transform:scale(1.45) rotate(-10deg); } 55% { transform:scale(1.45) rotate(10deg); } 80% { transform:scale(1.05) rotate(-4deg); } 100% { transform:scale(1) rotate(0); } }
   @media (prefers-reduced-motion: reduce) { .bell-btn.ring { animation:none; } }
-  .bell-count { position:absolute; top:-3px; right:-3px; min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:var(--grad1); color:#1a0a33; font-size:.62rem; font-weight:800; line-height:16px; text-align:center; }
+  /* Red reads as "missed/important" for a notification count, unlike the brand gradient used
+     elsewhere. */
+  .bell-count { position:absolute; top:-3px; right:-3px; min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:#ff3b30; color:#fff; font-size:.62rem; font-weight:800; line-height:16px; text-align:center; }
 
   .hero { text-align:center; padding:22px 6px 20px; }
   .airdrop-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--grad1); color:color-mix(in srgb, var(--grad1) 55%, var(--contrast) 45%); background:color-mix(in srgb, var(--grad1) 12%, transparent); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:22px; }
@@ -104,7 +106,7 @@
   .chart-btn-row { display:flex; gap:10px; }
   .chart-btn-row .btn-outline { width:auto; flex:1; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
   .btn-small.btn-outline { padding:8px 12px; font-size:.78rem; font-weight:700; }
-  .chart-cta { display:block; width:100%; text-align:center; margin:0 0 20px; }
+  .chart-cta { display:block; width:100%; text-align:center; margin:24px 0 20px; }
 
   .code-row { display:flex; gap:10px; }
   .code-row .field { position:relative; flex:1; }
