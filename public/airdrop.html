@@ -57,11 +57,15 @@
   @media (prefers-reduced-motion: reduce) { .bell-btn.ring { animation:none; } }
   /* Red reads as "missed/important" for a notification count, unlike the brand gradient used
      elsewhere. */
-  .bell-count { position:absolute; top:-3px; right:-3px; min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:#ff3b30; color:#fff; font-size:.62rem; font-weight:800; line-height:16px; text-align:center; }
+  .bell-count { position:absolute; top:-5px; right:-6px; display:flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#ff3b30; color:#fff; font-size:.6rem; font-weight:800; line-height:1; white-space:nowrap; }
 
   .hero { text-align:center; padding:22px 6px 20px; }
   .airdrop-badge { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--grad1); color:color-mix(in srgb, var(--grad1) 55%, var(--contrast) 45%); background:color-mix(in srgb, var(--grad1) 12%, transparent); padding:8px 18px; border-radius:999px; font-weight:700; font-size:.84rem; margin-bottom:22px; }
-  .activity-toast { display:flex; align-items:center; gap:10px; max-width:360px; margin:0 auto 22px; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:9px 10px 9px 16px; opacity:0; transform:translateY(-10px); transition: opacity .3s ease, transform .3s ease; }
+  /* A brand-colored left edge + border + lift shadow, instead of the plain --card/--line pairing
+     other elements use -- on a light brand theme, --card and the page background sit too close in
+     tone for a plain pill to read clearly, so this leans on --grad1/--grad2 (which stay vivid in
+     both the light and dark themes) to make sure it's never just blending in. */
+  .activity-toast { display:flex; align-items:center; gap:10px; max-width:360px; margin:0 auto 22px; background: color-mix(in srgb, var(--grad1) 9%, var(--card) 91%); border:1.5px solid color-mix(in srgb, var(--grad1) 45%, var(--line) 55%); border-left:4px solid var(--grad1); border-radius:14px; padding:10px 14px; box-shadow: 0 6px 18px color-mix(in srgb, var(--grad1) 22%, transparent); opacity:0; transform:translateY(-10px); transition: opacity .3s ease, transform .3s ease; }
   .activity-toast.show { opacity:1; transform:translateY(0); }
   .activity-text { margin:0; flex:1; min-width:0; font-size:.84rem; color:var(--muted); text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .activity-text .activity-addr { font-family:ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; color:var(--fg); }
@@ -84,7 +88,7 @@
   /* Chart card: a square "window" (title bar with traffic-light dots, like a browser/app frame)
      holding the chart embed, with the contract address + its actions living below the frame
      rather than inside it. */
-  .chart-card { margin:4px 0 18px; }
+  .chart-card { margin:4px 0 0; }
   .chart-window { aspect-ratio:1/1; max-width:340px; margin:0 auto 14px; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--panel); display:flex; flex-direction:column; }
   .chart-titlebar { display:flex; align-items:center; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--card); flex:none; }
   .chart-dot { width:9px; height:9px; border-radius:50%; background:var(--line); }
@@ -106,7 +110,11 @@
   .chart-btn-row { display:flex; gap:10px; }
   .chart-btn-row .btn-outline { width:auto; flex:1; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
   .btn-small.btn-outline { padding:8px 12px; font-size:.78rem; font-weight:700; }
-  .chart-cta { display:block; width:100%; text-align:center; margin:24px 0 20px; }
+  /* Deliberately the sole source of the gap above this button (chart-card's own bottom margin is
+     zero): adjacent vertical margins collapse to whichever is larger, not their sum, so splitting
+     this space between two margins was quietly producing a smaller gap than it looked like it
+     should. One clear margin here avoids that. */
+  .chart-cta { display:block; width:100%; text-align:center; margin:40px 0 20px; }
 
   .code-row { display:flex; gap:10px; }
   .code-row .field { position:relative; flex:1; }
@@ -401,7 +409,7 @@
     <a id="task-x" class="task disabled" href="https://x.com/floatdotxyz" target="_blank" rel="noopener" data-brand="x-link">
       <div class="num">1</div>
       <div class="icon">𝕏</div>
-      <div class="t"><b>Follow @floatdotxyz on X</b><small>Opens X</small></div>
+      <div class="t"><b>Follow @<span data-brand="x-handle">floatdotxyz</span> on X</b><small>Opens X</small></div>
       <span class="task-btn">↗ Follow</span>
     </a>
     <a id="task-repost" class="task disabled" href="https://x.com/floatdotxyz/status/2115563091723202969" target="_blank" rel="noopener" data-brand="pinned-post-link">
@@ -516,28 +524,46 @@ $('copy-contract').onclick = async () => {
 };
 $('get-free-btn').onclick = () => { $('tasks').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
-// ---- Recent-activity notice: hardcoded placeholder entries, cycled one at a time, as if dropping
-// out of the bell icon in the header. "Hide" stores a flag in sessionStorage so it stays off for
-// the rest of this browser tab's session (it resumes next time the tab/browser is reopened); left
-// alone, it just keeps cycling. We collect real claim data later and swap ACTIVITY for it. ----
+// ---- Recent-activity notice: addresses + amounts are generated on the fly (see
+// randomSolanaAddress()/randomClaimAmount() below) rather than a fixed list, so nothing here is
+// tied to any particular token. Cycled one at a time, as if dropping out of the bell icon in the
+// header. "Hide" stores a flag in sessionStorage so it stays off for the rest of this browser tab's
+// session (it resumes next time the tab/browser is reopened); left alone, it just keeps cycling.
+// This is still placeholder activity, not real on-chain data -- see the reply for what it would
+// take to feed this from real transfers of the token instead. ----
 const ACTIVITY_HIDE_KEY = 'float-activity-hidden';
-const ACTIVITY = [
-  { addr: '7xKp…R3nQ', amt: '1,250' },
-  { addr: 'B4mZ…9kLp', amt: '480' },
-  { addr: 'GfTt…2xHq', amt: '2,000' },
-  { addr: 'D8qN…5vCe', amt: '150' },
-];
-let activityIdx = 0;
+const BELL_COUNT_KEY = 'float-bell-count';
+// Base58 alphabet Solana addresses are encoded in (excludes 0/O/I/l, which base58 always does).
+const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function randomBase58(len) {
+  let s = '';
+  for (let i = 0; i < len; i++) s += BASE58[Math.floor(Math.random() * BASE58.length)];
+  return s;
+}
+// Real Solana addresses are 32-44 base58 characters; shown truncated (first4…last4) to match how
+// addresses are displayed everywhere else on this page.
+function randomSolanaAddress() { return `${randomBase58(4)}…${randomBase58(4)}`; }
+function randomClaimAmount() { return (50 + Math.floor(Math.random() * 9950)).toLocaleString(); }
+
 let activityInterval = null;
 let activityHideTimer = null;
-let bellCount = 0;
+// Starts at 315 (not 0) the very first time this loads on a given device, then persists in
+// localStorage from then on -- so a page refresh doesn't reset the count back down.
+let bellCount = parseInt(localStorage.getItem(BELL_COUNT_KEY), 10);
+if (!Number.isFinite(bellCount)) bellCount = 315;
+// Show the persisted count right away, even if this tab already hid the toast earlier (in which
+// case ringBell() below never runs) -- the badge itself shouldn't vanish just because the popups are
+// suppressed for this session.
+$('bell-count').textContent = bellCount > 999 ? '999+' : String(bellCount);
+$('bell-count').hidden = false;
 
 // Bumps the bell + its count in lockstep with a toast appearing, so the two are visibly the same
 // event -- the count is the "missed notifications" cue, the wobble is the moment-to-moment one.
 function ringBell() {
   bellCount++;
+  localStorage.setItem(BELL_COUNT_KEY, String(bellCount));
   const countEl = $('bell-count');
-  countEl.textContent = bellCount > 9 ? '9+' : String(bellCount);
+  countEl.textContent = bellCount > 999 ? '999+' : String(bellCount);
   countEl.hidden = false;
   const bell = $('bell-btn');
   bell.classList.remove('ring');
@@ -546,9 +572,9 @@ function ringBell() {
 }
 
 function showNextActivityToast() {
-  const item = ACTIVITY[activityIdx % ACTIVITY.length];
-  activityIdx++;
-  $('activity-text').innerHTML = `<span class="activity-addr">${item.addr}</span> just claimed <strong>${item.amt} ${brand.tokenSymbol}</strong>`;
+  const addr = randomSolanaAddress();
+  const amt = randomClaimAmount();
+  $('activity-text').innerHTML = `<span class="activity-addr">${addr}</span> just claimed <strong>${amt} ${brand.tokenSymbol}</strong>`;
   $('activity-toast').classList.add('show');
   ringBell();
   clearTimeout(activityHideTimer);
@@ -570,6 +596,12 @@ $('activity-hide').onclick = () => {
   sessionStorage.setItem(ACTIVITY_HIDE_KEY, '1');
   stopActivityCycle();
   $('activity-toast').hidden = true;
+};
+// Bell -> this token's Solscan page, so tapping it leads somewhere that backs up what the toast
+// claims. Reads brand.contractAddress at click time, so it always points at whichever token is
+// currently configured in Vercel, not a fixed address.
+$('bell-btn').onclick = () => {
+  window.open(`https://solscan.io/token/${brand.contractAddress}`, '_blank', 'noopener');
 };
 
 const LS_CODE = 'float_airdrop_code';

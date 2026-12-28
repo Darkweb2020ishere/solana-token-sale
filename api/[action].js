@@ -182,6 +182,9 @@ const brandConfig = {
   tokenSymbol: env.BRAND_TOKEN_SYMBOL || `$${brandName}`,
   siteUrl: env.BRAND_SITE_URL || 'https://www.floatlaunch.xyz',
   xUrl: env.BRAND_X_URL || 'https://x.com/floatdotxyz',
+  // The @handle shown as text (e.g. "Follow @floatdotxyz on X") -- kept separate from xUrl because
+  // a URL isn't reliably parseable back into a clean display handle.
+  xHandle: env.BRAND_X_HANDLE || 'floatdotxyz',
   pinnedPostUrl: env.BRAND_PINNED_POST_URL || 'https://x.com/floatdotxyz/status/2115563091723202969',
   // The token's on-chain mint/contract address, shown (and linked to pump.fun) on the airdrop
   // page's chart card. On a rebrand, changing just this one Vercel env var repoints the contract
